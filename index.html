@@ -286,6 +286,7 @@ body.gated .main{padding-bottom:48px}
   #print .tb.warn{border-color:#B03A2E}
   #print .empty{color:#666;font-style:italic}
 }
+.editnav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
 </style>
 </head>
 <body>
@@ -811,7 +812,7 @@ function diffVals(coll,vals,base){
   SCHEMA[coll].fields.forEach(d=>{if(!eq(norm(d,vals[d.k]),norm(d,base[d.k])))ch[d.k]=vals[d.k];});
   return ch;
 }
-function openEditor(coll,item,defaults){
+function openEditor(coll,item,defaults,nav){
   const sc=SCHEMA[coll];
   const isNew=!item;
   const base=item?Object.assign({},item):null;
@@ -822,7 +823,14 @@ function openEditor(coll,item,defaults){
   const saveBtn=el('button',{class:'btn primary',type:'submit',text:'שמירה'});
   const form=el('form',{novalidate:true});
   let m;
+  const navBtns=[];
   const changed=()=>{m.dirty=true;};
+  if(nav&&!isNew&&nav.ids.length>1){
+    const bp=el('button',{class:'btn sm',type:'button',text:'› הקודם',disabled:nav.i<=0,onclick:()=>stepTo(-1)});
+    const bn=el('button',{class:'btn sm',type:'button',text:'הבא ‹',disabled:nav.i>=nav.ids.length-1,onclick:()=>stepTo(1)});
+    navBtns.push(bp,bn);
+    form.append(el('div',{class:'editnav'},bp,el('span',{class:'small muted',text:(nav.i+1)+' מתוך '+nav.ids.length}),bn),el('div',{class:'small muted',style:'margin:-4px 0 8px;text-align:center',text:'שינויים נשמרים אוטומטית במעבר בין אורחים'}));
+  }
   form.append(notice);
   sc.fields.forEach(def=>{
     if(def.hidden)return;
@@ -835,29 +843,46 @@ function openEditor(coll,item,defaults){
   const actions=el('div',{class:'actions'},saveBtn,el('button',{class:'btn',type:'button',text:'ביטול',onclick:()=>m.close()}));
   if(!isNew&&coll!=='meta')actions.append(el('button',{class:'btn quiet bad push',type:'button',text:'מחיקה',onclick:()=>deleteItem(coll,item,()=>m.close())}));
   form.append(actions);
-  form.addEventListener('submit',async e=>{
-    e.preventDefault();
+  let lastVals=null;
+  async function save(){
     const vals={};
     sc.fields.forEach(d=>{if(inputs[d.k])vals[d.k]=readField(d,inputs[d.k]);else vals[d.k]=v0[d.k];});
     const bad=sc.fields.find(d=>d.req&&!vals[d.k]);
-    if(bad){err.textContent='צריך למלא: '+bad.label;err.hidden=false;inputs[bad.k].focus();return;}
+    if(bad){err.textContent='צריך למלא: '+bad.label;err.hidden=false;inputs[bad.k].focus();return false;}
     err.hidden=true;saveBtn.disabled=true;saveBtn.textContent='שומר…';
     if(coll==='tasks'&&!isNew&&norm(defOf('tasks','due'),vals.due)!==norm(defOf('tasks','due'),base.due))vals.auto=false;
+    lastVals=vals;
     let ok;
     if(isNew){
       const r=await createDoc(coll,vals);
       ok=r.status==='ok';if(ok)toast(sc.one+' נוסף');else toast(errText(r.code));
     }else{
       const ch=diffVals(coll,vals,base);
-      if(!Object.keys(ch).length){m.close();return;}
+      if(!Object.keys(ch).length)return true;
       const r=await saveWithResolve(coll,item.id,base,ch);
       ok=await handleResult(r,coll,item.id,vals);
     }
-    if(ok){
+    if(!ok){saveBtn.disabled=false;saveBtn.textContent='שמירה';}
+    return ok;
+  }
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();
+    if(await save()){
       m.close();
+      const vals=lastVals;
       if(coll==='meta'&&validDate(vals.date)&&vals.date!==(base&&base.date||''))setTimeout(()=>offerRecalc(vals.date),300);
-    }else{saveBtn.disabled=false;saveBtn.textContent='שמירה';}
+    }
   });
+  async function stepTo(d){
+    let j=nav.i+d;
+    while(j>=0&&j<nav.ids.length&&!S.data[coll].get(nav.ids[j]))j+=d;
+    if(j<0||j>=nav.ids.length)return;
+    navBtns.forEach(b=>{b.disabled=true;});
+    if(m.dirty){const ok=await save();if(!ok){navBtns.forEach(b=>{b.disabled=false;});return;}}
+    const next=S.data[coll].get(nav.ids[j]);
+    m.close();
+    if(next)openEditor(coll,next,null,{ids:nav.ids,i:j});
+  }
   m=openModal({title:isNew?(coll==='tasks'?'משימה חדשה':coll==='guests'?'אורח חדש':coll==='budget'?'סעיף חדש':coll==='vendors'?'ספק חדש':'שולחן חדש'):(coll==='meta'?'פרטי החתונה':'עריכה'),content:form,onClose:()=>{if(S.editing&&S.editing.m===m)S.editing=null;}});
   if(!isNew)S.editing={m:m,coll:coll,id:item.id,base:base,notice:notice};
   return m;
@@ -1151,12 +1176,13 @@ views.guests={
     }
     if(!list.length){fill(R.list,el('div',{class:'empty muted',text:'אין אורחים שמתאימים לסינון.'}));return;}
     const tname=id=>{const t=S.data.tables.get(id);return t?t.name:'';};
-    fill(R.list,list.map(x=>{
+    const navIds=list.map(y=>y.id);
+    fill(R.list,list.map((x,ix)=>{
       const meta=[sideLabel(x.side),x.group,tname(x.tableId)?'ליד '+tname(x.tableId):'',x.diet&&x.diet!=='none'?(DIET.find(d=>d.v===x.diet)||{}).l:''].filter(Boolean);
       const sel=el('select',{class:'pillsel '+(x.rsvp||'pending'),'aria-label':'אישור הגעה של '+x.name,onchange:e=>quickUpdate('guests',x.id,{rsvp:e.target.value})},
         RSVP.map(o=>el('option',{value:o.v,text:o.l,selected:o.v===(x.rsvp||'pending')})));
       return el('div',{class:'row'},
-        el('button',{class:'row-main',type:'button',onclick:()=>openEditor('guests',x)},
+        el('button',{class:'row-main',type:'button',onclick:()=>openEditor('guests',x,null,{ids:navIds,i:ix})},
           el('span',{class:'row-title'},x.name,ppl(x)>1?el('span',{class:'muted',text:' · '+ppl(x)+' אנשים'}):null),
           el('span',{class:'row-meta'},meta.map(t=>el('span',{text:t})))),
         sel);
@@ -1702,12 +1728,20 @@ function pSecBudget(){
 }
 function pSecGuests(){
   const g=guestStats();
-  const rows=g.gs.slice().sort((a,b)=>he(a.name,b.name));
   const sumTxt='סה״כ '+g.total+' אנשים · מגיעים '+g.c.yes+' · אולי '+g.c.maybe+' · ממתינים '+g.c.pending+' · לא מגיעים '+g.c.no;
   const tName=id=>{const t=S.data.tables.get(id);return t?t.name:'';};
+  const order=GROUPS.map(o=>o.v);
+  g.gs.forEach(x=>{if(x.group&&!order.includes(x.group))order.push(x.group);});
+  const heads=[['שם'],['כמות',1],['אישור הגעה'],['מוזמן של'],['אוכל'],['שולחן'],['טלפון',1],['הערות']];
+  const blocks=order.map(gr=>{
+    const rows=g.gs.filter(x=>(x.group||'אחר')===gr).sort((a,b)=>he(a.name,b.name));
+    if(!rows.length)return null;
+    const n=rows.reduce((t,x)=>t+ppl(x),0);
+    return el('div',{style:'margin:0 0 12pt'},el('h3',{text:gr+' · '+pl(n,'אדם אחד','אנשים')+' ('+pl(rows.length,'שורה אחת','שורות')+')'}),
+      pTable(heads,rows.map(x=>el('tr',{},pTd(x.name),pTd(ppl(x),1),pTd(RSVP_L[x.rsvp]||''),pTd(sideLabel(x.side)),pTd(x.diet&&x.diet!=='none'?optL(DIET,x.diet):''),pTd(tName(x.tableId)),pTd(x.phone,1),pTd(x.note)))));
+  }).filter(Boolean);
   return el('section',{class:'psec'},el('h2',{text:'אורחים'}),el('div',{class:'psum',text:sumTxt}),
-    rows.length?pTable([['שם'],['כמות',1],['אישור הגעה'],['מוזמן של'],['קבוצה'],['אוכל'],['שולחן'],['טלפון',1],['הערות']],
-      rows.map(x=>el('tr',{},pTd(x.name),pTd(ppl(x),1),pTd(RSVP_L[x.rsvp]||''),pTd(sideLabel(x.side)),pTd(x.group),pTd(x.diet&&x.diet!=='none'?optL(DIET,x.diet):''),pTd(tName(x.tableId)),pTd(x.phone,1),pTd(x.note)))):el('p',{class:'empty',text:'אין אורחים'}));
+    blocks.length?blocks:el('p',{class:'empty',text:'אין אורחים'}));
 }
 function pSecVendors(){
   const vs=[...S.data.vendors.values()].sort((a,b)=>he(a.type,b.type)||he(a.name,b.name));
