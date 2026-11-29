@@ -260,31 +260,53 @@ body.gated .main{padding-bottom:48px}
 
 #print{display:none}
 @media print{
-  @page{size:A4;margin:14mm 12mm}
-  body.printing{background:#fff!important;color:#000!important}
+  @page{size:A4;margin:12mm 11mm 14mm;@bottom-center{content:counter(page) " / " counter(pages);direction:ltr;font:8pt Heebo,Arial,sans-serif;color:#777}}
+  body.printing{background:#fff!important;color:#16262A!important}
+  body.printing *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body.printing .app,body.printing #toasts,body.printing .overlay{display:none!important}
-  body.printing #print{display:block!important;font-family:var(--font-body);font-size:11pt;color:#000;direction:rtl}
-  #print h1{font-family:var(--font-display);font-size:22pt;margin:0 0 2pt}
-  #print .pmeta{color:#444;font-size:10pt;margin:0 0 10pt}
-  #print h2{font-family:var(--font-display);font-size:16pt;margin:0 0 6pt;padding-bottom:3pt;border-bottom:1.5pt solid #1B5B54;color:#1B5B54;break-after:avoid}
-  #print h3{font-size:12pt;margin:0 0 4pt;break-after:avoid}
-  #print .psec{margin:0 0 18pt}
+  body.printing #print{display:block!important;font-family:'Heebo',system-ui,Arial,sans-serif;font-size:10.5pt;line-height:1.35;color:#16262A;direction:rtl}
+  #print svg{width:17pt;height:17pt;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  #print .phero{display:flex;align-items:center;gap:14pt;padding:14pt 16pt;margin:0 0 14pt;background:#DCEBE8;border-radius:14pt;border-top:3pt solid #1B5B54}
+  #print .phero img{width:62pt;height:62pt;border-radius:50%;object-fit:cover;border:2.5pt solid #fff;box-shadow:0 0 0 1pt #1B5B54;flex:none}
+  #print .phero h1{font-family:'Frank Ruhl Libre',Georgia,serif;font-weight:700;font-size:27pt;line-height:1.1;margin:0;color:#1B5B54}
+  #print .pmeta{margin:4pt 0 0;color:#3d5256;font-size:10pt}
+  #print .pchip{display:inline-block;margin-top:6pt;padding:2pt 9pt;border-radius:99pt;background:#1B5B54;color:#fff;font-weight:700;font-size:9.5pt}
+  #print .psec{margin:0 0 16pt}
   #print .psec+.psec{break-before:page}
-  #print .psum{margin:0 0 8pt;font-size:10.5pt;color:#222}
-  #print table{width:100%;border-collapse:collapse;font-size:10pt}
-  #print th,#print td{border:.6pt solid #999;padding:3pt 5pt;text-align:right;vertical-align:top}
-  #print th{background:#E7EFED;font-weight:700}
+  #print .ph{display:flex;align-items:center;gap:7pt;margin:0 0 8pt;padding-bottom:5pt;border-bottom:1.5pt solid #1B5B54;color:#1B5B54;break-after:avoid}
+  #print h2{font-family:'Frank Ruhl Libre',Georgia,serif;font-weight:700;font-size:18pt;margin:0;color:#1B5B54}
+  #print h3{display:flex;align-items:center;gap:6pt;font-size:11.5pt;margin:0 0 4pt;color:#1B5B54;break-after:avoid}
+  #print h3::before{content:"";width:7pt;height:7pt;border-radius:50%;background:#C9A15A;flex:none}
+  #print h3 .cnt{margin-inline-start:auto;font-weight:500;font-size:9.5pt;color:#566A6E}
+  #print .pst{display:flex;gap:6pt;margin:0 0 8pt}
+  #print .pbox{flex:1;padding:6pt 8pt;border-radius:9pt;background:#F6F8F7;border:.6pt solid #DBE3E1;text-align:center}
+  #print .pbox b{display:block;font-family:'Frank Ruhl Libre',Georgia,serif;font-size:16pt;line-height:1.15;color:#16262A}
+  #print .pbox span{font-size:8.5pt;color:#566A6E}
+  #print .pbox.good b{color:#2B7A4B}#print .pbox.warn b{color:#8F5D0A}#print .pbox.bad b{color:#B03A2E}
+  #print .pbar{height:6pt;border-radius:99pt;background:#DBE3E1;margin:0 0 9pt;overflow:hidden}
+  #print .pbar i{display:block;height:100%;background:#2B7A4B;border-radius:99pt}
+  #print .psum{margin:0 0 8pt;font-size:9.5pt;color:#566A6E}
+  #print table{width:100%;border-collapse:collapse;font-size:9.5pt;margin:0 0 4pt}
+  #print th{background:#DCEBE8;color:#1B5B54;font-weight:700;font-size:9pt;text-align:right;padding:4pt 6pt;border-bottom:1pt solid #1B5B54}
+  #print td{padding:3.5pt 6pt;text-align:right;vertical-align:top;border-bottom:.5pt solid #DBE3E1}
+  #print tbody tr:nth-child(even) td{background:#F6F8F7}
   #print thead{display:table-header-group}
   #print tr{break-inside:avoid}
   #print td.n,#print th.n{text-align:left;white-space:nowrap}
-  #print tfoot td{font-weight:700;background:#F2F2F2}
-  #print .chk{width:14pt;text-align:center}
-  #print tr.d td{color:#666}
+  #print tfoot td{font-weight:700;background:#DCEBE8!important;color:#1B5B54;border-top:1pt solid #1B5B54;border-bottom:0}
+  #print .chk{width:16pt;text-align:center;font-size:11pt;color:#1B5B54}
+  #print tr.d td{color:#7a8a8d}
+  #print tr.d td:nth-child(2){text-decoration:line-through}
+  #print .late{color:#B03A2E;font-weight:700}
+  #print .pill{display:inline-block;padding:0 7pt;border-radius:99pt;font-size:8.5pt;font-weight:700;background:#E8ECEB;color:#566A6E;white-space:nowrap}
+  #print .pill.good{background:#DFF0E5;color:#2B7A4B}#print .pill.warn{background:#F7EBD2;color:#8F5D0A}#print .pill.bad{background:#F6DEDA;color:#B03A2E}
   #print .tbls{display:grid;grid-template-columns:1fr 1fr;gap:8pt}
-  #print .tb{border:.6pt solid #999;padding:5pt 7pt;break-inside:avoid}
-  #print .tb ul{margin:0;padding:0 14pt 0 0;font-size:10pt}
-  #print .tb.warn{border-color:#B03A2E}
-  #print .empty{color:#666;font-style:italic}
+  #print .tb{border:.7pt solid #DBE3E1;border-radius:10pt;overflow:hidden;break-inside:avoid}
+  #print .tb .th{display:flex;justify-content:space-between;align-items:center;gap:6pt;padding:5pt 9pt;background:#DCEBE8;color:#1B5B54;font-weight:700;font-size:10.5pt}
+  #print .tb.warn .th{background:#F6DEDA;color:#B03A2E}
+  #print .tb ul{margin:0;padding:6pt 22pt 7pt 9pt;font-size:9.5pt}
+  #print .tb .empty,#print .tb .nt{padding:6pt 9pt}
+  #print .empty{color:#7a8a8d;font-style:italic}
 }
 .editnav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
 </style>
@@ -1702,33 +1724,48 @@ const EXPORTS=[
  {id:'tasks',label:'משימות'},{id:'budget',label:'תקציב'},{id:'guests',label:'אורחים'},{id:'vendors',label:'ספקים'},{id:'seating',label:'הושבה'}];
 const pTh=(t,n)=>el('th',{class:n?'n':'',text:t});
 const pTd=(t,n)=>el('td',{class:n?'n':'',text:t==null?'':String(t)});
+const pTdX=(node,n)=>el('td',{class:n?'n':''},node);
+const pPill=(t,cls)=>t?el('span',{class:'pill'+(cls?' '+cls:''),text:t}):'';
+const RSVP_C={yes:'good',maybe:'warn',no:'bad',pending:''};
 function pTable(heads,rows,foot){
   return el('table',{},el('thead',{},el('tr',{},heads.map(h=>pTh(h[0],h[1])))),
     el('tbody',{},rows),foot?el('tfoot',{},foot):null);
 }
+const pStats=a=>el('div',{class:'pst'},a.map(x=>el('div',{class:'pbox'+(x[2]?' '+x[2]:'')},el('b',{text:String(x[0])}),el('span',{text:x[1]}))));
+const pBar=pct=>el('div',{class:'pbar'},el('i',{style:'width:'+Math.max(0,Math.min(100,Math.round(pct)))+'%'}));
+function pHead(id,title){
+  const t=TABS.find(x=>x.id===id);
+  return el('div',{class:'ph'},t?svg(t.icon):null,el('h2',{text:title}));
+}
 const optL=(list,v)=>{const o=(typeof list==='function'?list():list).find(x=>x.v===v);return o?o.l:'';};
 function pSecTasks(){
   const st=taskStats();
-  const rows=st.all.slice().sort((a,b)=>(a.done-b.done)||((validDate(a.due)?a.due:'9999')<(validDate(b.due)?b.due:'9999')?-1:(validDate(a.due)?a.due:'9999')>(validDate(b.due)?b.due:'9999')?1:0)||he(a.title,b.title));
-  return el('section',{class:'psec'},el('h2',{text:'משימות'}),
-    el('div',{class:'psum',text:'הושלמו '+st.done+' מתוך '+st.total+(st.overdue.length?' · באיחור: '+st.overdue.length:'')}),
-    rows.length?pTable([['',0],['משימה'],['קטגוריה'],['עד מתי'],['הערות']],rows.map(t=>el('tr',{class:t.done?'d':''},
-      el('td',{class:'chk',text:t.done?'✔':'☐'}),pTd(t.title),pTd(t.cat),
-      pTd(validDate(t.due)?fmtDate(t.due,true):(relLabel(t)||'')),pTd(t.note)))):el('p',{class:'empty',text:'אין משימות'}));
+  const key=t=>validDate(t.due)?t.due:'9999';
+  const rows=st.all.slice().sort((a,b)=>(a.done-b.done)||(key(a)<key(b)?-1:key(a)>key(b)?1:0)||he(a.title,b.title));
+  return el('section',{class:'psec'},pHead('tasks','משימות'),
+    pStats([[st.total,'משימות'],[st.done,'הושלמו','good'],[st.open.length,'נותרו'],[st.overdue.length,'באיחור',st.overdue.length?'bad':'']]),
+    pBar(st.total?st.done/st.total*100:0),
+    rows.length?pTable([['',0],['משימה'],['קטגוריה'],['עד מתי'],['הערות']],rows.map(t=>{
+      const dl=dueLabel(t);const late=!t.done&&dl&&dl.cls==='late';
+      return el('tr',{class:t.done?'d':''},el('td',{class:'chk',text:t.done?'✔':'☐'}),pTd(t.title),pTd(t.cat),
+        el('td',{class:late?'late':''},validDate(t.due)?fmtDate(t.due,true)+(late?' · '+dl.text:''):(relLabel(t)||'')),pTd(t.note));
+    })):el('p',{class:'empty',text:'אין משימות'}));
 }
 function pSecBudget(){
   const b=budgetStats();
   const rows=b.items.slice().sort((x,y)=>he(x.cat,y.cat)||he(x.name,y.name));
-  const left=(x)=>(+x.actual||0)>0?Math.max(0,(+x.actual||0)-(+x.paid||0)):'';
-  const sumTxt=[b.total?'תקציב כולל: '+money(b.total):null,'הערכה נוכחית: '+money(b.est),'שולם: '+money(b.paid),b.total?(b.left>=0?'נשאר: '+money(b.left):'חריגה: '+money(-b.left)):null].filter(Boolean).join(' · ');
-  return el('section',{class:'psec'},el('h2',{text:'תקציב'}),el('div',{class:'psum',text:sumTxt}),
+  const left=x=>(+x.actual||0)>0?Math.max(0,(+x.actual||0)-(+x.paid||0)):'';
+  const stats=[];
+  if(b.total)stats.push([money(b.total),'תקציב כולל']);
+  stats.push([money(b.est),'הערכה נוכחית'],[money(b.paid),'שולם','good']);
+  if(b.total)stats.push([b.left>=0?money(b.left):money(-b.left),b.left>=0?'נשאר בתקציב':'חריגה',b.left>=0?'':'bad']);else stats.push([money(b.due),'נשאר לתשלום']);
+  return el('section',{class:'psec'},pHead('budget','תקציב'),pStats(stats),pBar(b.est?b.paid/b.est*100:0),
     rows.length?pTable([['סעיף'],['קטגוריה'],['מתוכנן',1],['סכום סגור',1],['שולם',1],['נשאר לתשלום',1],['הערות']],
       rows.map(x=>el('tr',{},pTd(x.name),pTd(x.cat),pTd(x.planned?money(x.planned):'',1),pTd(x.actual?money(x.actual):'',1),pTd(x.paid?money(x.paid):'',1),pTd(left(x)!==''?money(left(x)):'',1),pTd(x.note))),
       el('tr',{},pTd('סך הכול'),pTd(''),pTd(money(b.planned),1),pTd(money(b.items.reduce((s,x)=>s+(+x.actual||0),0)),1),pTd(money(b.paid),1),pTd(money(b.due),1),pTd(''))):el('p',{class:'empty',text:'אין סעיפי תקציב'}));
 }
 function pSecGuests(){
   const g=guestStats();
-  const sumTxt='סה״כ '+g.total+' אנשים · מגיעים '+g.c.yes+' · אולי '+g.c.maybe+' · ממתינים '+g.c.pending+' · לא מגיעים '+g.c.no;
   const tName=id=>{const t=S.data.tables.get(id);return t?t.name:'';};
   const order=GROUPS.map(o=>o.v);
   g.gs.forEach(x=>{if(x.group&&!order.includes(x.group))order.push(x.group);});
@@ -1737,47 +1774,65 @@ function pSecGuests(){
     const rows=g.gs.filter(x=>(x.group||'אחר')===gr).sort((a,b)=>he(a.name,b.name));
     if(!rows.length)return null;
     const n=rows.reduce((t,x)=>t+ppl(x),0);
-    return el('div',{style:'margin:0 0 12pt'},el('h3',{text:gr+' · '+pl(n,'אדם אחד','אנשים')+' ('+pl(rows.length,'שורה אחת','שורות')+')'}),
-      pTable(heads,rows.map(x=>el('tr',{},pTd(x.name),pTd(ppl(x),1),pTd(RSVP_L[x.rsvp]||''),pTd(sideLabel(x.side)),pTd(x.diet&&x.diet!=='none'?optL(DIET,x.diet):''),pTd(tName(x.tableId)),pTd(x.phone,1),pTd(x.note)))));
+    return el('div',{style:'margin:0 0 12pt'},el('h3',{},el('span',{text:gr}),el('span',{class:'cnt',text:pl(n,'אדם אחד','אנשים')+' · '+pl(rows.length,'שורה אחת','שורות')})),
+      pTable(heads,rows.map(x=>el('tr',{},pTd(x.name),pTd(ppl(x),1),pTdX(pPill(RSVP_L[x.rsvp]||'',RSVP_C[x.rsvp]||'')),pTd(sideLabel(x.side)),pTd(x.diet&&x.diet!=='none'?optL(DIET,x.diet):''),pTd(tName(x.tableId)),pTd(x.phone,1),pTd(x.note)))));
   }).filter(Boolean);
-  return el('section',{class:'psec'},el('h2',{text:'אורחים'}),el('div',{class:'psum',text:sumTxt}),
+  return el('section',{class:'psec'},pHead('guests','אורחים'),
+    pStats([[g.total,'סה״כ אנשים'],[g.c.yes,'מגיעים','good'],[g.c.maybe+g.c.pending,'אולי / ממתינים','warn'],[g.c.no,'לא מגיעים','bad']]),
     blocks.length?blocks:el('p',{class:'empty',text:'אין אורחים'}));
 }
 function pSecVendors(){
   const vs=[...S.data.vendors.values()].sort((a,b)=>he(a.type,b.type)||he(a.name,b.name));
   const tot=vs.reduce((s,v)=>s+(+v.price||0),0);
-  return el('section',{class:'psec'},el('h2',{text:'ספקים'}),
+  const closed=vs.filter(v=>v.status==='closed'||v.status==='paid').length;
+  const SC={inquiry:'',meeting:'warn',closed:'good',paid:'good'};
+  return el('section',{class:'psec'},pHead('vendors','ספקים'),
+    pStats([[vs.length,'ספקים'],[closed,'נסגרו','good'],[vs.length-closed,'בבירור'],[money(tot),'סה״כ מחירים']]),
     vs.length?pTable([['ספק'],['סוג'],['סטטוס'],['מחיר',1],['טלפון',1],['אתר'],['הערות']],
-      vs.map(v=>el('tr',{},pTd(v.name),pTd(v.type),pTd(optL(VSTAT,v.status)),pTd(v.price?money(v.price):'',1),pTd(v.phone,1),pTd(v.link),pTd(v.note))),
+      vs.map(v=>el('tr',{},pTd(v.name),pTd(v.type),pTdX(pPill(optL(VSTAT,v.status),SC[v.status]||'')),pTd(v.price?money(v.price):'',1),pTd(v.phone,1),pTd(v.link),pTd(v.note))),
       el('tr',{},pTd('סך הכול'),pTd(''),pTd(''),pTd(money(tot),1),pTd(''),pTd(''),pTd(''))):el('p',{class:'empty',text:'אין ספקים'}));
 }
 function pSecSeating(){
   const d=seatData();
+  const nm=g=>g.name+(ppl(g)>1?' ('+ppl(g)+')':'');
   const blocks=d.tables.map(t=>{
     const used=d.used(t),cap=+t.capacity||0;
-    return el('div',{class:'tb'+(used>cap?' warn':'')},el('h3',{text:t.name+' · '+used+' מתוך '+cap}),
-      d.by.get(t.id).length?el('ul',{},d.by.get(t.id).map(g=>el('li',{text:g.name+(ppl(g)>1?' ('+ppl(g)+')':'')}))):el('div',{class:'empty',text:'ריק'}),
-      t.note?el('div',{class:'psum',text:t.note}):null);
+    return el('div',{class:'tb'+(used>cap?' warn':'')},el('div',{class:'th'},el('span',{text:t.name}),el('span',{text:used+' / '+cap})),
+      d.by.get(t.id).length?el('ul',{},d.by.get(t.id).map(g=>el('li',{text:nm(g)}))):el('div',{class:'empty',text:'ריק'}),
+      t.note?el('div',{class:'nt psum',text:t.note}):null);
   });
-  if(d.un.length)blocks.push(el('div',{class:'tb'},el('h3',{text:'ללא שולחן · '+d.sum(d.un)+' אנשים'}),el('ul',{},d.un.map(g=>el('li',{text:g.name+(ppl(g)>1?' ('+ppl(g)+')':'')})))));
-  return el('section',{class:'psec'},el('h2',{text:'הושבה'}),
-    el('div',{class:'psum',text:d.total?'הושבו '+d.seated+' מתוך '+d.total+' אורחים שלא ביטלו הגעה':''}),
+  if(d.un.length)blocks.push(el('div',{class:'tb warn'},el('div',{class:'th'},el('span',{text:'ללא שולחן'}),el('span',{text:pl(d.sum(d.un),'אדם אחד','אנשים')})),el('ul',{},d.un.map(g=>el('li',{text:nm(g)})))));
+  return el('section',{class:'psec'},pHead('seating','הושבה'),
+    pStats([[d.tables.length,'שולחנות'],[d.seated,'הושבו','good'],[d.sum(d.un),'ללא שולחן',d.un.length?'warn':''],[d.over.length,'שולחנות עם חריגה',d.over.length?'bad':'']]),
     blocks.length?el('div',{class:'tbls'},blocks):el('p',{class:'empty',text:'אין שולחנות'}));
 }
 const P_SEC={tasks:pSecTasks,budget:pSecBudget,guests:pSecGuests,vendors:pSecVendors,seating:pSecSeating};
 let prevTitle=null;
-function doPrint(ids,label){
+async function doPrint(ids,label){
   const m=S.data.meta||{};
   const nm=[nameA(),nameB()].filter(Boolean).join(' ו')||'החתונה';
   const box=document.getElementById('print');
-  fill(box,el('h1',{text:nm}),
-    el('div',{class:'pmeta',text:[validDate(m.date)?fmtDate(m.date,true)+(m.tentative?' (תאריך משוער)':''):'',m.venue||'','הופק ב־'+new Date().toLocaleDateString('he-IL')].filter(Boolean).join(' · ')}),
+  const mp=S.data.photos&&S.data.photos.get('photo-main');
+  const img=mp&&safeImg(mp)?el('img',{src:photoUrl(mp),alt:''}):null;
+  const dd=validDate(m.date)?daysUntil(m.date):null;
+  const meta=[validDate(m.date)?fmtDate(m.date,true)+(m.tentative?' (תאריך משוער)':''):'',m.venue||''].filter(Boolean).join(' · ');
+  fill(box,
+    el('div',{class:'phero'},img,el('div',{},el('h1',{text:nm}),
+      meta?el('div',{class:'pmeta',text:meta}):null,
+      dd!=null&&dd>=0?el('span',{class:'pchip',text:dd===0?'היום החתונה!':dd===1?'מחר החתונה':'עוד '+dd+' ימים לחתונה'}):null,
+      el('div',{class:'pmeta',style:'font-size:8.5pt',text:'הופק ב־'+new Date().toLocaleDateString('he-IL')}))),
     ids.map(id=>P_SEC[id]()));
   if(prevTitle==null)prevTitle=document.title;
   document.title=nm+' - '+label;
   document.body.classList.add('printing');
   const end=()=>{document.body.classList.remove('printing');if(prevTitle!=null){document.title=prevTitle;prevTitle=null;}window.removeEventListener('afterprint',end);};
   window.addEventListener('afterprint',end);
+  try{
+    const waits=[];
+    if(img&&img.decode)waits.push(img.decode().catch(()=>{}));
+    if(document.fonts&&document.fonts.load)waits.push(document.fonts.load("700 20px 'Frank Ruhl Libre'").catch(()=>{}),document.fonts.load("400 12px Heebo").catch(()=>{}),document.fonts.load("700 12px Heebo").catch(()=>{}));
+    await Promise.race([Promise.all(waits),sleep(1500)]);
+  }catch(e){}
   setTimeout(()=>{try{window.print();}catch(e){end();toast('לא הצלחנו לפתוח את חלון ההדפסה');}},50);
 }
 function openExport(){
