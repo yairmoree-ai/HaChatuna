@@ -324,6 +324,7 @@ body.gated .main{padding-bottom:48px}
 @keyframes nbpulse{50%{box-shadow:0 0 0 6px transparent}}
 @media (prefers-reduced-motion:reduce){.notebanner{animation:none}}
 .stage-all{width:100%;margin-top:10px;justify-content:space-between;gap:8px}
+a.btn{text-decoration:none;color:inherit}a.btn.primary{color:var(--accent-ink)}
 </style>
 </head>
 <body>
@@ -598,6 +599,7 @@ const S={
   view:'home',mounted:null,db:null,
   data:{tasks:new Map(),budget:new Map(),guests:new Map(),vendors:new Map(),tables:new Map(),meta:null,photos:new Map()},
   notes:{out:new Map(),inn:new Map(),err:''},
+  rsvp:{m:new Map(),err:''},
   live:{},slow:false,inflight:0,firstRun:false,editing:null,
   ui:{tasks:{filter:'open',cat:'all'},guests:{q:'',rsvp:'all',side:'all',group:'all'}}
 };
@@ -1324,6 +1326,7 @@ views.home={
       tile('אורחים',gs.c.yes+' מגיעים',gs.total?pl(gs.total,'מוזמן אחד','מוזמנים')+' · '+gs.c.pending+' ממתינים':'עוד אין אורחים',gs.total?100*gs.c.yes/gs.total:null,'good','guests'),
       tile('הושבה',sd.seated+' מתוך '+sd.total,S.data.tables.size?pl(S.data.tables.size,'שולחן אחד','שולחנות'):'עוד אין שולחנות',sd.total?100*sd.seated/sd.total:null,'','seating'));
     const alerts=[];
+    {const np=pendingResp().length;if(np)alerts.push({tone:'good',text:pl(np,'תגובה אחת חדשה מהמוזמנים','תגובות חדשות מהמוזמנים')+'. לעדכון',fn:openResponses});}
     if(!hasDate)alerts.push({tone:'warn',text:'קבעו תאריך חתונה כדי לראות ספירה לאחור',fn:openMetaEditor});
     if(ts.overdue.length)alerts.push({tone:'bad',text:pl(ts.overdue.length,'משימה אחת באיחור','משימות באיחור'),fn:()=>go('tasks',()=>{S.ui.tasks.filter='open';})});
     if(ts.soon.length)alerts.push({tone:'warn',text:pl(ts.soon.length,'משימה אחת','משימות')+' ל־7 הימים הקרובים',fn:()=>go('tasks')});
@@ -1575,12 +1578,14 @@ views.guests={
     R.side=el('select',{'aria-label':'סינון לפי צד',onchange:e=>{ui.side=e.target.value;views.guests.update();}});
     R.group=el('select',{'aria-label':'סינון לפי קבוצה',onchange:e=>{ui.group=e.target.value;views.guests.update();}});
     R.list=el('div',{class:'card list'});
-    root.append(pageHead('אורחים',[el('button',{class:'btn',type:'button',text:'ייבוא מאקסל',onclick:openImportGuests}),el('button',{class:'btn',type:'button',text:'הוספת כמה אורחים',onclick:openBulkGuests}),addBtn('אורח חדש',()=>openEditor('guests',null))]),R.sum,el('div',{class:'toolbar',style:'margin-top:14px'},tf('חיפוש',R.q,'tf-q'),tf('קבוצה',R.group),tf('סטטוס',R.rsvp),tf('צד',R.side)),R.list);
+    R.resp=el('div',{});
+    root.append(pageHead('אורחים',[el('button',{class:'btn',type:'button',text:'שליחת הזמנות',onclick:openInvites}),el('button',{class:'btn',type:'button',text:'ייבוא מאקסל',onclick:openImportGuests}),el('button',{class:'btn',type:'button',text:'הוספת כמה אורחים',onclick:openBulkGuests}),addBtn('אורח חדש',()=>openEditor('guests',null))]),R.resp,R.sum,el('div',{class:'toolbar',style:'margin-top:14px'},tf('חיפוש',R.q,'tf-q'),tf('קבוצה',R.group),tf('סטטוס',R.rsvp),tf('צד',R.side)),R.list);
     this.refs=R;
   },
   update(){
     const R=this.refs,ui=S.ui.guests;if(!R)return;
     const g=guestStats();
+    fill(R.resp,respBanner());
     const box=(n,l)=>el('div',{class:'box'},el('b',{class:'num',text:String(n)}),el('span',{text:l}));
     fill(R.sum,box(g.c.yes,'מגיעים'),box(g.c.maybe,'אולי'),box(g.c.pending,'ממתינים'),box(g.c.no,'לא מגיעים'));
     fill(R.side,el('option',{value:'all',text:'הכל'}),SIDES().map(o=>el('option',{value:o.v,text:o.l})));
@@ -1598,8 +1603,9 @@ views.guests={
     if(!list.length){fill(R.list,el('div',{class:'empty muted',text:'אין אורחים שמתאימים לסינון.'}));return;}
     const tname=id=>{const t=S.data.tables.get(id);return t?t.name:'';};
     const navIds=list.map(y=>y.id);
+    const rmap=rsvpByGid();
     fill(R.list,list.map((x,ix)=>{
-      const meta=[sideLabel(x.side),x.group,tname(x.tableId)?'ליד '+tname(x.tableId):'',x.diet&&x.diet!=='none'?(DIET.find(d=>d.v===x.diet)||{}).l:''].filter(Boolean);
+      const meta=[sideLabel(x.side),x.group,tname(x.tableId)?'ליד '+tname(x.tableId):'',x.diet&&x.diet!=='none'?(DIET.find(d=>d.v===x.diet)||{}).l:'',rmap.get(x.id)&&rmap.get(x.id).sentAt&&(x.rsvp||'pending')==='pending'?'הוזמן':''].filter(Boolean);
       const sel=el('select',{class:'pillsel '+(x.rsvp||'pending'),'aria-label':'אישור הגעה של '+x.name,onchange:e=>quickUpdate('guests',x.id,{rsvp:e.target.value})},
         RSVP.map(o=>el('option',{value:o.v,text:o.l,selected:o.v===(x.rsvp||'pending')})));
       return el('div',{class:'row'},
@@ -1610,6 +1616,181 @@ views.guests={
     }));
   }
 };
+
+/* ---------- invitations via WhatsApp + guest replies (rsvp.html) ---------- */
+const MSG_KEY='wed-invite-msg';
+const MSG_DEFAULT='היי {שם}! 🎉\nאנחנו, {זוג}, מתחתנים ונשמח מאוד לראות אתכם. אפשר לאשר הגעה בקישור הקצר:\n{קישור}\nתודה!';
+const coupleName=()=>[nameA(),nameB()].filter(Boolean).join(' ו');
+function listenRsvp(){
+  S.db.collection('rsvp').onSnapshot(snap=>{
+    const m=new Map();
+    snap.docs.forEach(d=>{const x=d.data();if(x&&x.gid)m.set(d.id,Object.assign({token:d.id},x));});
+    S.rsvp.m=m;S.rsvp.err='';scheduleRender();
+  },err=>{S.rsvp.err=(err&&err.code)||'err';});
+}
+function rsvpByGid(){const m=new Map();S.rsvp.m.forEach(r=>m.set(r.gid,r));return m;}
+function newToken(){
+  const a=new Uint8Array(18);crypto.getRandomValues(a);
+  return btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function waPhone(v){
+  let t=String(v||'').replace(/[^\d+]/g,'');
+  if(t.startsWith('+'))t=t.slice(1);
+  else if(t.startsWith('00'))t=t.slice(2);
+  else if(t.startsWith('0'))t='972'+t.slice(1);
+  else if(/^5\d{8}$/.test(t))t='972'+t;
+  return /^\d{10,15}$/.test(t)?t:'';
+}
+const inviteLink=tok=>location.origin+location.pathname.replace(/[^/]*$/,'')+'rsvp.html?t='+tok;
+function pendingResp(){
+  return [...S.rsvp.m.values()].filter(r=>r.answer&&(r.answeredAt||0)>(r.appliedAt||0)&&S.data.guests.has(r.gid))
+    .sort((a,b)=>(a.answeredAt||0)-(b.answeredAt||0));
+}
+async function applyResp(r){
+  const g=S.data.guests.get(r.gid);if(!g)return false;
+  const patch={rsvp:r.answer};
+  if(r.answer!=='no')patch.count=Math.max(1,Math.round(+r.people||1));
+  if(r.answer!=='no'&&r.diet)patch.diet=r.diet;
+  if(r.note){const line='תגובה: '+r.note;patch.note=g.note?g.note+'\n'+line:line;}
+  const ok=await quickUpdate('guests',r.gid,patch);
+  if(ok){
+    const at=Math.max(Date.now(),r.answeredAt||0);
+    try{await S.db.collection('rsvp').doc(r.token).update({appliedAt:at});}catch(e){return false;}
+  }
+  return ok;
+}
+function openResponses(){
+  let m;
+  const list=pendingResp();
+  if(!list.length){toast('אין תגובות חדשות');return;}
+  const dl=v=>(DIET.find(d=>d.v===v)||{}).l||'';
+  const btn=el('button',{class:'btn primary',type:'button',text:'עדכון הכל באפליקציה'});
+  btn.addEventListener('click',async()=>{
+    btn.disabled=true;btn.textContent='מעדכן…';
+    let n=0;
+    for(const r of list){if(await applyResp(r))n++;}
+    toast(n===list.length?'עודכנו '+n+' אורחים':'עודכנו '+n+' מתוך '+list.length+'. אפשר לנסות שוב');
+    m.close();
+  });
+  const rows=list.map(r=>{
+    const g=S.data.guests.get(r.gid);
+    return el('div',{class:'row',style:'display:block;padding:10px 4px'},
+      el('div',{style:'display:flex;justify-content:space-between;gap:8px'},
+        el('b',{text:g.name}),el('span',{class:'pill '+(RSVP_C[r.answer]||''),text:RSVP_L[r.answer]})),
+      el('div',{class:'small muted',text:[r.answer!=='no'?pl(Math.max(1,r.people||1),'אדם אחד','אנשים'):'',r.answer!=='no'&&r.diet&&r.diet!=='none'?dl(r.diet):'',r.note?'"'+r.note+'"':''].filter(Boolean).join(' · ')}));
+  });
+  m=openModal({title:'תגובות חדשות מהמוזמנים',content:el('div',{},
+    el('p',{class:'lead',text:'אלה התשובות שהתקבלו. לחיצה תעדכן את האישור, מספר האנשים, ההעדפה וההערה בכרטיס של כל אורח.'}),
+    el('div',{class:'list'},rows),
+    el('div',{class:'actions'},btn,el('button',{class:'btn',type:'button',text:'סגירה',onclick:()=>m.close()})))});
+}
+function respBanner(){
+  const n=pendingResp().length;
+  if(!n)return null;
+  return el('button',{class:'alert good',type:'button',onclick:openResponses},
+    el('b',{text:pl(n,'תגובה אחת חדשה מהמוזמנים','תגובות חדשות מהמוזמנים')+'. לעדכון'}),el('span',{text:'‹'}));
+}
+async function ensureRsvp(g){
+  const ex=rsvpByGid().get(g.id);
+  const couple=coupleName();
+  if(ex){
+    if(ex.name!==g.name||ex.count!==ppl(g)||(ex.couple||'')!==couple){
+      const patch={name:g.name,count:ppl(g),couple:couple};
+      await S.db.collection('rsvp').doc(ex.token).update(patch);
+      Object.assign(ex,patch);
+    }
+    return ex.token;
+  }
+  const token=newToken();
+  const doc={gid:g.id,name:g.name,count:ppl(g),couple:couple,answer:'',people:0,diet:'none',note:'',answeredAt:0,appliedAt:0,sentAt:0,created:Date.now()};
+  await S.db.collection('rsvp').doc(token).set(doc);
+  S.rsvp.m.set(token,Object.assign({token:token},doc));
+  return token;
+}
+function openInvites(){
+  const all=[...S.data.guests.values()].sort((a,b)=>String(a.name).localeCompare(String(b.name),'he'));
+  if(!all.length){toast('עוד אין אורחים');return;}
+  const byG=rsvpByGid();
+  const picked=new Set(all.filter(g=>waPhone(g.phone)&&(g.rsvp||'pending')==='pending'&&!(byG.get(g.id)&&byG.get(g.id).sentAt)).map(g=>g.id));
+  let m;
+  const msg=el('textarea',{id:'iv-msg',rows:6,maxlength:'600'});
+  msg.value=ls.get(MSG_KEY)||MSG_DEFAULT;
+  msg.addEventListener('input',()=>ls.set(MSG_KEY,msg.value));
+  const go=el('button',{class:'btn primary',type:'button'});
+  const cnt=el('span',{class:'small muted'});
+  const boxes=[];
+  const sync=()=>{
+    go.disabled=!picked.size;
+    go.textContent=picked.size?'הכנת הודעות ('+picked.size+')':'הכנת הודעות';
+    boxes.forEach(b=>{b.checked=picked.has(b.dataset.id);});
+    cnt.textContent='נבחרו '+picked.size+' מתוך '+all.filter(g=>waPhone(g.phone)).length+' עם טלפון';
+  };
+  const setBy=fn=>{picked.clear();all.forEach(g=>{if(waPhone(g.phone)&&fn(g))picked.add(g.id);});sync();};
+  const rows=all.map(g=>{
+    const ok=!!waPhone(g.phone),r=byG.get(g.id);
+    const cb=el('input',{type:'checkbox',class:'check',id:'iv-'+g.id,'data-id':g.id,disabled:!ok,onchange:e=>{if(e.target.checked)picked.add(g.id);else picked.delete(g.id);sync();}});
+    boxes.push(cb);
+    const tags=[!ok?'אין טלפון תקין':'',r&&r.sentAt?'נשלחה הזמנה':'',(g.rsvp&&g.rsvp!=='pending')?RSVP_L[g.rsvp]:''].filter(Boolean).join(' · ');
+    return el('div',{class:'pickrow'},cb,el('label',{for:'iv-'+g.id},el('span',{text:g.name}),tags?el('span',{class:'small muted',text:' · '+tags}):null));
+  });
+  go.addEventListener('click',async()=>{
+    const chosen=all.filter(g=>picked.has(g.id));
+    if(!chosen.length)return;
+    go.disabled=true;go.textContent='מכין קישורים…';
+    const items=[];
+    try{
+      for(const g of chosen){items.push({g:g,token:await ensureRsvp(g)});}
+    }catch(ex){
+      go.disabled=false;sync();
+      toast(ex&&ex.code==='permission-denied'?'צריך לעדכן את כללי האבטחה ב־Firebase (הוראות בצ׳אט)':'ההכנה לא הצליחה. בדקו את החיבור ונסו שוב');
+      return;
+    }
+    m.close();openQueue(items,msg.value);
+  });
+  const body=el('div',{},
+    el('p',{class:'lead',text:'בוחרים למי לשלוח. כל אורח מקבל הודעה אישית עם קישור משלו לאישור הגעה. הודעות שולחים מהוואטסאפ שלכם, אחת אחרי השנייה.'}),
+    el('div',{class:'page-actions',style:'margin-bottom:8px'},
+      el('button',{class:'btn sm',type:'button',text:'ממתינים שלא הוזמנו',onclick:()=>setBy(g=>(g.rsvp||'pending')==='pending'&&!(byG.get(g.id)&&byG.get(g.id).sentAt))}),
+      el('button',{class:'btn sm',type:'button',text:'כולם',onclick:()=>setBy(()=>true)}),
+      el('button',{class:'btn sm',type:'button',text:'ניקוי',onclick:()=>setBy(()=>false)})),
+    cnt,
+    el('div',{class:'list',style:'max-height:34vh;overflow:auto;margin:8px 0'},rows),
+    el('div',{class:'field'},el('label',{for:'iv-msg',text:'נוסח ההודעה'}),msg,el('div',{class:'help',text:'{שם} מוחלף בשם האורח, {זוג} בשמות שלכם, ו־{קישור} בקישור האישי.'})),
+    el('div',{class:'actions'},go,el('button',{class:'btn',type:'button',text:'ביטול',onclick:()=>m.close()})));
+  m=openModal({title:'שליחת הזמנות',content:body});
+  sync();
+}
+function openQueue(items,tpl){
+  let i=0,sent=0,m;
+  const box=el('div',{});
+  const textFor=it=>tpl.replace(/\{שם\}/g,it.g.name).replace(/\{זוג\}/g,coupleName()||'אנחנו').replace(/\{קישור\}/g,inviteLink(it.token));
+  const draw=()=>{
+    if(i>=items.length){
+      fill(box,el('p',{class:'lead',text:'סיימנו. נשלחו '+sent+' מתוך '+items.length+' הזמנות.'}),
+        el('p',{class:'small muted',text:'כשמוזמנים יענו, תופיע במסך הראשי הודעה על תגובות חדשות לעדכון.'}),
+        el('div',{class:'actions'},el('button',{class:'btn primary',type:'button',text:'סגירה',onclick:()=>m.close()})));
+      return;
+    }
+    const it=items[i],text=textFor(it);
+    const next=()=>{i++;draw();};
+    const link=el('a',{class:'btn primary',style:'min-height:56px;width:100%;font-size:18px',href:'https://wa.me/'+waPhone(it.g.phone)+'?text='+encodeURIComponent(text),target:'_blank',rel:'noopener',
+      onclick:()=>{
+        sent++;
+        const r=S.rsvp.m.get(it.token);if(r)r.sentAt=Date.now();
+        S.db.collection('rsvp').doc(it.token).update({sentAt:Date.now()}).catch(()=>{});
+        setTimeout(next,400);
+      }},'שליחה בוואטסאפ ל'+it.g.name);
+    fill(box,
+      el('div',{class:'small muted',text:'הזמנה '+(i+1)+' מתוך '+items.length}),
+      el('div',{class:'bar',style:'margin:6px 0 12px'},el('i',{style:'width:'+Math.round(i/items.length*100)+'%'})),
+      el('div',{class:'stage-tip',style:'white-space:pre-wrap',text:text}),
+      el('div',{style:'margin-top:12px'},link),
+      el('p',{class:'small muted',text:'לוחצים, שולחים בוואטסאפ וחוזרים לכאן. ההזמנה הבאה תופיע מיד.'}),
+      el('div',{class:'actions'},el('button',{class:'btn',type:'button',text:'דילוג',onclick:next}),el('button',{class:'btn quiet',type:'button',text:'עצירה',onclick:()=>m.close()})));
+  };
+  m=openModal({title:'שליחת הזמנות',content:box});
+  draw();
+}
 
 /* ---------- import guests from Excel / CSV ---------- */
 const XLSX_URL='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
@@ -2505,7 +2686,7 @@ function listenMeta(){
 function stopListening(){unsubs.splice(0).forEach(u=>{try{u();}catch(e){}});}
 function resetData(){
   COLLS.forEach(c=>{S.data[c]=new Map();});
-  S.notes={out:new Map(),inn:new Map(),err:''};
+  S.notes={out:new Map(),inn:new Map(),err:''};S.rsvp={m:new Map(),err:''};
   S.data.meta=null;S.data.photos=new Map();S.live={};S.slow=false;S.firstRun=false;S.editing=null;
   if(S.timer){clearTimeout(S.timer);S.timer=0;}
 }
@@ -2516,6 +2697,7 @@ function startFor(user){
   COLLS.forEach(c=>unsubs.push(listen(c)));
   unsubs.push(listenMeta());
   listenNotes(user);
+  listenRsvp();
   S.timer=setTimeout(()=>{if(!['tasks','budget','guests','vendors','tables','meta'].every(k=>S.live[k])){S.slow=true;scheduleRender();}},10000);
   scheduleRender();
 }
