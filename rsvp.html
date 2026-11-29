@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#1B5B54">
+<title>אישור הגעה</title>
+<style>
+:root{--bg:#F1F4F3;--surface:#fff;--ink:#16262A;--muted:#566A6E;--line:#DBE3E1;--accent:#1B5B54;--accent-ink:#fff;--accent-soft:#DCEBE8;--good:#2B7A4B;--good-soft:#DFF0E5;--bad:#B03A2E;--bad-soft:#F6DEDA;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0E1718;--surface:#152325;--ink:#E5EEEC;--muted:#93A8A5;--line:#27393C;--accent:#6CBFB1;--accent-ink:#0B1F1C;--accent-soft:#1C3A38;--good:#6CCB8F;--good-soft:#1B3A29;--bad:#F08A7C;--bad-soft:#44211D;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Heebo',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;font-size:17px;line-height:1.5;min-height:100vh;display:flex;justify-content:center;padding:20px 14px}
+main{width:100%;max-width:480px}
+.hero{background:var(--accent);color:var(--accent-ink);border-radius:18px;padding:26px 20px;text-align:center;margin-bottom:14px}
+.hero h1{margin:0 0 6px;font-family:'Frank Ruhl Libre',Georgia,serif;font-size:30px;font-weight:700}
+.hero p{margin:0;opacity:.92}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px}
+h2{font-size:18px;margin:0 0 12px}
+.choices{display:grid;gap:10px;margin-bottom:16px}
+.choice{display:flex;align-items:center;gap:10px;min-height:54px;padding:0 16px;border:2px solid var(--line);border-radius:14px;background:var(--surface);font:inherit;font-weight:600;color:var(--ink);cursor:pointer;text-align:start;width:100%}
+.choice[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}
+.choice[data-v=no][aria-pressed=true]{border-color:var(--bad);background:var(--bad-soft)}
+.dot{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);flex:none}
+.choice[aria-pressed=true] .dot{border-color:var(--accent);background:var(--accent);box-shadow:inset 0 0 0 4px var(--accent-soft)}
+.choice[data-v=no][aria-pressed=true] .dot{border-color:var(--bad);background:var(--bad);box-shadow:inset 0 0 0 4px var(--bad-soft)}
+label{display:block;font-weight:600;font-size:15px;margin:14px 0 6px}
+select,textarea{width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink)}
+textarea{min-height:84px;resize:vertical}
+.stepper{display:flex;align-items:center;gap:14px}
+.stepper button{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:26px;cursor:pointer}
+.stepper output{min-width:40px;text-align:center;font-size:26px;font-weight:700}
+.send{width:100%;min-height:54px;margin-top:20px;border:0;border-radius:14px;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:700;font-size:18px;cursor:pointer}
+.send:disabled{opacity:.5;cursor:default}
+.err{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--bad-soft);color:var(--bad);font-size:15px}
+.done{text-align:center}
+.done .big{font-size:44px;margin-bottom:6px}
+.link{background:none;border:0;color:var(--accent);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer;margin-top:10px}
+.muted{color:var(--muted)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main id="app"><div class="card muted" style="text-align:center">טוען…</div></main>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getFirestore,doc,getDoc,updateDoc} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+const firebaseConfig={
+  apiKey:"AIzaSyAwp_ToXLg3B3LlHOdJxBkHbKaAyP_zk6g",
+  authDomain:"hachatuna.firebaseapp.com",
+  projectId:"hachatuna",
+  storageBucket:"hachatuna.firebasestorage.app",
+  messagingSenderId:"799656679681",
+  appId:"1:799656679681:web:6fec691b9751ac759f2300"
+};
+const app=document.getElementById('app');
+function el(t,a,...k){const e=document.createElement(t);for(const x in (a||{})){const v=a[x];if(v==null||v===false)continue;if(x==='text')e.textContent=v;else if(x.startsWith('on'))e.addEventListener(x.slice(2),v);else e.setAttribute(x,v===true?'':v);}k.flat().forEach(c=>{if(c==null||c===false)return;e.append(c.nodeType?c:document.createTextNode(c));});return e;}
+function show(...k){app.textContent='';k.flat().forEach(x=>app.append(x));}
+const token=(new URLSearchParams(location.search).get('t')||'').trim();
+const DIETS=[['none','ללא הגבלה'],['veg','צמחוני'],['vegan','טבעוני'],['gf','ללא גלוטן'],['other','אחר (אפשר לפרט בהערה)']];
+function hero(couple,sub){return el('div',{class:'hero'},el('h1',{text:couple||'הזמנה לחתונה'}),el('p',{text:sub}));}
+function problem(msg){show(hero('','אישור הגעה'),el('div',{class:'card'},el('p',{text:msg,style:'margin:0'})));}
+if(!/^[A-Za-z0-9_-]{16,64}$/.test(token)){problem('הקישור לא תקין. כדאי לבקש מאיתנו קישור חדש.');}
+else main();
+async function main(){
+  let db,ref,snap;
+  try{
+    db=getFirestore(initializeApp(firebaseConfig));
+    ref=doc(db,'rsvp',token);
+    snap=await getDoc(ref);
+  }catch(e){problem('לא הצלחנו לטעון את הדף כרגע. נסו שוב בעוד רגע.');return;}
+  if(!snap.exists()){problem('הקישור לא נמצא. כדאי לבקש מאיתנו קישור חדש.');return;}
+  const d=snap.data();
+  const maxP=Math.max(1,Math.min(20,Math.round(+d.count||1)+3));
+  const st={answer:d.answer||'',people:Math.max(1,Math.min(20,Math.round(+d.people||+d.count||1))),diet:d.diet||'none',note:d.note||''};
+  const couple=d.couple||'';
+  function thanks(){
+    const msgs={yes:'מעולה, נתראה בחתונה!',maybe:'תודה! נשמח אם תעדכנו כשיתברר.',no:'תודה שעדכנתם. נחסר אתכם.'};
+    show(hero(couple,'אישור הגעה'),el('div',{class:'card done'},
+      el('div',{class:'big',text:st.answer==='no'?'💙':'🎉'}),
+      el('h2',{text:'התשובה נשמרה'}),
+      el('p',{class:'muted',text:msgs[st.answer]||''}),
+      el('button',{class:'link',type:'button',text:'לשינוי התשובה',onclick:form})));
+  }
+  function form(){
+    const err=el('div',{class:'err',hidden:true,role:'alert'});
+    const details=el('div',{hidden:true});
+    const out=el('output',{text:String(st.people)});
+    const send=el('button',{class:'send',type:'submit',text:'שליחה',disabled:!st.answer});
+    const choiceBtns=[['yes','מגיעים'],['maybe','עדיין לא בטוחים'],['no','לא נוכל להגיע']].map(([v,l])=>
+      el('button',{class:'choice',type:'button','data-v':v,'aria-pressed':String(st.answer===v),onclick:()=>{st.answer=v;refresh();}},el('span',{class:'dot'}),el('span',{text:l})));
+    const step=n=>{st.people=Math.max(1,Math.min(maxP,st.people+n));out.textContent=String(st.people);};
+    const dietSel=el('select',{id:'diet',onchange:e=>{st.diet=e.target.value;}},DIETS.map(([v,l])=>el('option',{value:v,text:l,selected:v===st.diet})));
+    const note=el('textarea',{id:'note',maxlength:'300',placeholder:'למשל: אלרגיה, כיסא גבוה, צריכים נגישות…',oninput:e=>{st.note=e.target.value;}});
+    note.value=st.note;
+    function refresh(){
+      choiceBtns.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===st.answer)));
+      details.hidden=st.answer==='no'||!st.answer;
+      send.disabled=!st.answer;
+    }
+    details.append(
+      el('label',{text:'כמה אנשים יגיעו (כולל אתכם)?'}),
+      el('div',{class:'stepper'},el('button',{type:'button','aria-label':'פחות',text:'−',onclick:()=>step(-1)}),out,el('button',{type:'button','aria-label':'יותר',text:'+',onclick:()=>step(1)})),
+      el('label',{for:'diet',text:'העדפת אוכל'}),dietSel);
+    const f=el('form',{novalidate:true,onsubmit:async e=>{
+      e.preventDefault();
+      if(!st.answer)return;
+      send.disabled=true;send.textContent='שולח…';err.hidden=true;
+      const body={answer:st.answer,people:st.answer==='no'?0:st.people,diet:st.diet,note:st.note.slice(0,300),answeredAt:Date.now()};
+      try{await updateDoc(ref,body);thanks();}
+      catch(ex){send.disabled=false;send.textContent='שליחה';err.textContent='השליחה לא הצליחה. בדקו את החיבור ונסו שוב.';err.hidden=false;}
+    }},
+      el('h2',{text:'שלום '+(d.name||'')+', נשמח לדעת אם תגיעו'}),
+      el('div',{class:'choices'},choiceBtns),
+      details,
+      el('label',{for:'note',text:'הערה (לא חובה)'}),note,
+      err,send);
+    show(hero(couple,'מתרגשים להזמין אתכם'),el('div',{class:'card'},f));
+    refresh();
+  }
+  form();
+}
+</script>
+</body>
+</html>
