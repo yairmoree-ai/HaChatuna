@@ -1523,15 +1523,31 @@ function doPrint(ids,label){
 }
 function openExport(){
   let m;
-  const go=(ids,label)=>{m.close();doPrint(ids,label);};
-  const items=[{id:'all',label:'הכל (מסמך אחד)'}].concat(EXPORTS);
+  const boxes=EXPORTS.map(x=>({x:x,cb:el('input',{type:'checkbox',class:'check',id:'ex-'+x.id,checked:true})}));
+  const all=el('input',{type:'checkbox',class:'check',id:'ex-all',checked:true});
+  const btn=el('button',{class:'btn primary',type:'button',text:'ייצוא'});
+  const sync=()=>{
+    const n=boxes.filter(b=>b.cb.checked).length;
+    all.checked=n===boxes.length;all.indeterminate=n>0&&n<boxes.length;
+    btn.disabled=!n;
+    btn.textContent=n===boxes.length?'ייצוא הכל':n?'ייצוא ('+n+' נבחרו)':'ייצוא';
+  };
+  all.addEventListener('change',()=>{boxes.forEach(b=>{b.cb.checked=all.checked;});sync();});
+  boxes.forEach(b=>b.cb.addEventListener('change',sync));
+  btn.addEventListener('click',()=>{
+    const sel=boxes.filter(b=>b.cb.checked).map(b=>b.x);
+    if(!sel.length)return;
+    m.close();
+    doPrint(sel.map(x=>x.id),sel.length===boxes.length?'הכל':sel.map(x=>x.label).join(', '));
+  });
   const body=el('div',{},
-    el('p',{class:'lead',text:'בחרו מה לייצא. ייפתח חלון הדפסה, ושם בוחרים "שמירה כ־PDF".'}),
-    el('div',{class:'actions',style:'flex-direction:column;align-items:stretch'},
-      items.map((it,i)=>el('button',{class:'btn'+(i===0?' primary':''),type:'button',text:it.label,onclick:()=>go(it.id==='all'?EXPORTS.map(x=>x.id):[it.id],it.id==='all'?'הכל':it.label)}))));
-  m=openModal({title:'ייצוא ל־PDF',content:body});
+    el('p',{class:'lead',text:'סמנו מה לכלול, אחד או יותר. אחר כך ייפתח חלון הדפסה, ושם בוחרים "שמירה כ־PDF".'}),
+    el('div',{class:'field inline'},all,el('label',{for:'ex-all',text:'הכל'})),
+    boxes.map(b=>el('div',{class:'field inline'},b.cb,el('label',{for:'ex-'+b.x.id,text:b.x.label}))),
+    el('div',{class:'actions'},btn,el('button',{class:'btn',type:'button',text:'ביטול',onclick:()=>m.close()})));
+  m=openModal({title:'ייצוא ל־PDF',content:body,focus:'.actions .btn.primary'});
+  sync();
 }
-
 function openSetup(){
   const sc=SCHEMA.meta;
   const inputs={};
