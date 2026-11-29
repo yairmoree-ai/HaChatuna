@@ -1,0 +1,1588 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ניהול החתונה</title>
+<meta name="theme-color" content="#1B5B54">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="החתונה">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: side rail on wide screens, bottom tabs on phones; one column of cards. */
+  --bg:#F1F4F3; --surface:#FFFFFF; --surface-2:#F6F8F7;
+  --ink:#16262A; --muted:#566A6E; --line:#DBE3E1;
+  --accent:#1B5B54; --accent-ink:#FFFFFF; --accent-soft:#DCEBE8;
+  --good:#2B7A4B; --good-soft:#DFF0E5;
+  --warn:#8F5D0A; --warn-soft:#F7EBD2;
+  --bad:#B03A2E; --bad-soft:#F6DEDA;
+  --font-display:'Frank Ruhl Libre',Georgia,'Times New Roman',serif;
+  --font-body:'Heebo',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;
+  --radius:14px;
+  --shadow:0 1px 2px rgba(22,38,42,.06),0 8px 24px rgba(22,38,42,.07);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1718; --surface:#152325; --surface-2:#1B2C2F;
+    --ink:#E5EEEC; --muted:#93A8A5; --line:#27393C;
+    --accent:#6CBFB1; --accent-ink:#0B1F1C; --accent-soft:#1C3A38;
+    --good:#6CCB8F; --good-soft:#1B3A29;
+    --warn:#E3B04F; --warn-soft:#3A2F15;
+    --bad:#F08A7C; --bad-soft:#44211D;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1718; --surface:#152325; --surface-2:#1B2C2F;
+  --ink:#E5EEEC; --muted:#93A8A5; --line:#27393C;
+  --accent:#6CBFB1; --accent-ink:#0B1F1C; --accent-soft:#1C3A38;
+  --good:#6CCB8F; --good-soft:#1B3A29;
+  --warn:#E3B04F; --warn-soft:#3A2F15;
+  --bad:#F08A7C; --bad-soft:#44211D;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--font-body);-webkit-text-size-adjust:100%}
+body.modal-open{overflow:hidden}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3{margin:0;text-wrap:balance}
+p{margin:0}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:6px}
+.num{font-variant-numeric:tabular-nums}
+
+/* shell */
+.app{display:grid;grid-template-columns:224px minmax(0,1fr);min-height:100dvh}
+.nav{position:sticky;top:0;height:100dvh;padding:24px 14px;background:var(--surface);border-inline-end:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.nav button{display:flex;align-items:center;gap:12px;padding:11px 12px;border:0;border-radius:12px;background:none;color:var(--muted);font-weight:500;text-align:start}
+.nav button svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav button:hover{background:var(--surface-2)}
+.nav button[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
+.nav .badge{margin-inline-start:auto;min-width:22px;padding:0 7px;border-radius:99px;background:var(--bad);color:#fff;font-size:12px;font-weight:700;text-align:center;line-height:22px}
+.main{width:100%;max-width:980px;margin-inline:auto;padding:0 clamp(16px,3vw,32px) 48px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0 4px;min-height:60px}
+.brand{font-family:var(--font-display);font-weight:700;font-size:20px;color:var(--accent)}
+.sync{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:99px;background:var(--surface);border:1px solid var(--line);font-size:13px;color:var(--muted)}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.sync.live i{background:var(--good)}
+.sync.busy i{background:var(--accent);animation:pulse 1s infinite}
+.sync.slow{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.sync.slow i{background:var(--warn)}
+@keyframes pulse{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){.sync.busy i{animation:none}*{transition:none!important}}
+@media (max-width:859px){
+  .app{display:block}
+  .nav{position:fixed;inset:auto 0 0 0;height:auto;z-index:20;flex-direction:row;justify-content:space-around;gap:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom));border-inline-end:0;border-top:1px solid var(--line)}
+  .nav button{flex:1;flex-direction:column;gap:2px;padding:6px 2px;font-size:12px;position:relative;text-align:center;min-width:0}
+  .nav .badge{position:absolute;top:0;inset-inline-start:50%;margin:0;min-width:18px;line-height:18px;font-size:11px;padding:0 5px}
+  .main{padding-bottom:104px}
+}
+
+/* page */
+.page-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0 16px}
+.page-head h1{font-family:var(--font-display);font-size:30px;font-weight:700;line-height:1.2}
+.page-actions{display:flex;gap:8px;flex-wrap:wrap}
+.stack{display:grid;gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.list{padding:0;overflow:hidden}
+.group{display:grid;gap:8px}
+.group-title{font-size:14px;font-weight:700;color:var(--muted);padding-inline:4px}
+.group-title.bad{color:var(--bad)}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+
+/* controls */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:500}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.quiet{border-color:transparent;background:transparent;color:var(--accent)}
+.btn.quiet.bad{color:var(--bad)}
+.btn[disabled]{opacity:.55;cursor:default}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.icon-btn{width:40px;height:40px;border-radius:50%;border:0;background:var(--surface-2);font-size:24px;line-height:1;display:grid;place-items:center}
+.seg{display:inline-flex;padding:3px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
+.seg button{border:0;background:none;padding:7px 14px;border-radius:9px;font-weight:500;color:var(--muted);min-height:36px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.toolbar .grow{flex:1;min-width:160px}
+input[type=text],input[type=number],input[type=date],input[type=tel],select,textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);font-size:16px}
+input[type=tel]{direction:ltr;text-align:right}
+select{appearance:none;-webkit-appearance:none;padding-inline-end:12px;padding-inline-start:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23788' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:left 12px center}
+textarea{resize:vertical}
+.toolbar select{width:auto}
+.check{appearance:none;-webkit-appearance:none;width:26px;height:26px;margin:0;border:2px solid var(--muted);border-radius:8px;display:grid;place-content:center;flex:none;cursor:pointer;background:transparent}
+.check:checked{background:var(--accent);border-color:var(--accent)}
+.check:checked::after{content:"";width:6px;height:12px;border:solid var(--accent-ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.check-wrap{display:grid;place-items:center;padding:8px;margin:-8px;cursor:pointer}
+.field{display:grid;gap:6px;margin-bottom:14px}
+.field>label{font-weight:500;font-size:14px}
+.field.inline{display:flex;align-items:center;gap:10px}
+.field.inline label{font-weight:500}
+.help{font-size:13px;color:var(--muted)}
+.form-error{color:var(--bad);font-size:14px;margin-bottom:10px}
+.quick{display:flex;gap:8px;margin-bottom:14px}
+.quick input{flex:1}
+
+/* rows */
+.row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row.done .row-title{color:var(--muted);text-decoration:line-through}
+.row-main{flex:1;min-width:0;display:block;text-align:start;background:none;border:0;padding:4px 0}
+.row-title{display:block;font-weight:500;overflow-wrap:anywhere}
+.row-meta{display:flex;gap:6px 10px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.row-meta .late{color:var(--bad);font-weight:700}
+.row-meta .soon{color:var(--warn);font-weight:700}
+.row-end{text-align:end;flex:none}
+.amount{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700;background:var(--surface-2);color:var(--muted)}
+.pill.good{background:var(--good-soft);color:var(--good)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+select.pillsel{width:auto;min-height:36px;border-radius:99px;padding-inline-start:30px;padding-inline-end:12px;font-size:14px;font-weight:500;background-color:var(--surface-2);background-position:left 10px center}
+select.pillsel.yes,select.pillsel.paid{background-color:var(--good-soft);color:var(--good);border-color:transparent}
+select.pillsel.no{background-color:var(--bad-soft);color:var(--bad);border-color:transparent}
+select.pillsel.maybe,select.pillsel.meeting{background-color:var(--warn-soft);color:var(--warn);border-color:transparent}
+select.pillsel.closed{background-color:var(--accent-soft);color:var(--accent);border-color:transparent}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--accent);border-radius:inherit}
+.bar.bad>i{background:var(--bad)}
+.bar.good>i{background:var(--good)}
+.empty{display:grid;gap:12px;justify-items:center;text-align:center;padding:28px 16px}
+.empty h3{font-size:18px}
+
+/* home */
+.hero{display:grid;gap:14px;background:var(--accent);color:var(--accent-ink);border-color:transparent;padding:22px}
+.hero .names{font-family:var(--font-display);font-size:clamp(28px,5vw,40px);font-weight:700;line-height:1.15}
+.hero .when{opacity:.85}
+.hero .count{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.hero .count b{font-family:var(--font-display);font-size:clamp(48px,10vw,72px);line-height:1;font-weight:700}
+.hero .btn{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);color:var(--accent-ink);justify-self:start}
+:root[data-theme="dark"] .hero,:root:not([data-theme="light"]) .hero{--hero-dummy:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.tile{display:grid;gap:8px;text-align:start;width:100%;cursor:pointer}
+.tile:hover{border-color:var(--accent)}
+.tile .label{font-size:14px;color:var(--muted);font-weight:500}
+.tile .big{font-family:var(--font-display);font-size:30px;font-weight:700;line-height:1.1}
+.tile .sub{font-size:13px;color:var(--muted)}
+.alerts{display:grid;gap:8px}
+.alert{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;border:0;text-align:start;width:100%;background:var(--warn-soft);color:var(--warn);font-weight:500}
+.alert.bad{background:var(--bad-soft);color:var(--bad)}
+.alert.good{background:var(--good-soft);color:var(--good)}
+.alert b{flex:1}
+h2.sec{font-size:18px;font-weight:700;margin-bottom:8px}
+
+/* budget */
+.sum{display:grid;gap:14px}
+.sum .left{font-family:var(--font-display);font-size:38px;font-weight:700;line-height:1}
+.sum .left.bad{color:var(--bad)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.stat{display:grid;gap:2px}
+.stat .k{font-size:13px;color:var(--muted)}
+.stat .v{font-weight:700;font-size:18px;font-variant-numeric:tabular-nums}
+.catline{display:grid;grid-template-columns:minmax(90px,150px) 1fr auto;gap:12px;align-items:center;padding:6px 0;font-size:14px}
+
+/* guests */
+.gsum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.gsum .box{padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);text-align:start}
+.gsum .box b{display:block;font-family:var(--font-display);font-size:26px;line-height:1.1}
+.gsum .box span{font-size:13px;color:var(--muted)}
+@media (max-width:520px){.gsum{grid-template-columns:repeat(2,1fr)}}
+
+/* seating */
+.tables{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.tcard{display:grid;gap:10px;align-content:start}
+.thead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.thead h3{font-size:17px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.gchip{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:4px 12px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);font-size:14px}
+.gchip.pending,.gchip.maybe{border-style:dashed}
+.gchip small{color:var(--muted)}
+
+/* modal */
+.overlay{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;background:rgba(8,18,20,.55)}
+.sheet{width:100%;max-width:540px;max-height:92dvh;display:flex;flex-direction:column;background:var(--surface);border-radius:22px 22px 0 0;box-shadow:var(--shadow)}
+@media (min-width:600px){.overlay{align-items:center;padding:20px}.sheet{border-radius:22px}}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px 6px}
+.sheet-head h2{font-family:var(--font-display);font-size:22px}
+.sheet-body{padding:8px 18px calc(18px + env(safe-area-inset-bottom));overflow:auto}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.actions .push{margin-inline-start:auto}
+.notice{padding:10px 12px;border-radius:10px;background:var(--warn-soft);color:var(--warn);font-size:14px;margin-bottom:12px}
+.lead{margin-bottom:12px;color:var(--muted)}
+fieldset.cf{border:1px solid var(--line);border-radius:12px;margin:0 0 12px;padding:10px 12px;display:grid;gap:8px}
+fieldset.cf legend{font-weight:700;padding:0 6px}
+.choice{display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:10px;background:var(--surface-2);cursor:pointer}
+.choice input{margin-top:4px;accent-color:var(--accent)}
+.choice b{display:block;font-size:13px;color:var(--muted)}
+.choice .val{display:block;overflow-wrap:anywhere}
+.pick{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;margin-bottom:8px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);text-align:start}
+.pick:hover{border-color:var(--accent)}
+.pick.over{color:var(--warn)}
+.pickrow{display:flex;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line)}
+.pickrow label{flex:1;cursor:pointer}
+
+/* toast */
+#toasts{position:fixed;z-index:60;inset-inline:0;bottom:calc(92px + env(safe-area-inset-bottom));display:grid;gap:8px;justify-items:center;pointer-events:none;padding-inline:16px}
+@media (min-width:860px){#toasts{bottom:24px}}
+.toast{pointer-events:auto;display:flex;align-items:center;gap:14px;max-width:min(520px,100%);padding:12px 16px;border-radius:14px;background:var(--ink);color:var(--bg);box-shadow:var(--shadow);font-size:15px}
+.toast button{border:0;background:none;color:inherit;font-weight:700;text-decoration:underline;padding:4px}
+.skeleton{color:var(--muted);text-align:center;padding:40px}
+.top-end{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+body.gated .nav{display:none}
+body.gated .app{display:block}
+body.gated .main{padding-bottom:48px}
+.gate{margin-top:10vh}
+.hero.has-photo{background-size:cover;background-position:center;color:#fff;min-height:280px;align-content:end}
+.hero.has-photo .btn{color:#fff}
+.hero .page-actions{justify-self:start}
+.gallery{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:6px}
+.gthumb{flex:none;width:128px;height:128px;border-radius:14px;overflow:hidden;padding:0;border:1px solid var(--line);background:var(--surface-2);scroll-snap-align:start;min-width:0}
+.gthumb img{display:block;width:100%;height:100%;object-fit:cover}
+.gthumb.add{display:grid;place-content:center;gap:4px;border-style:dashed;color:var(--accent)}
+.gthumb .plus{font-size:32px;line-height:1}
+.gbtn{min-height:44px;display:flex;justify-content:center}
+.gate-title{font-family:var(--font-display);font-size:36px;color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="nav" id="nav" aria-label="ניווט ראשי"></nav>
+  <div class="main">
+    <header class="top"><div class="brand" id="brand">ניהול החתונה</div><div class="top-end"><div id="sync" class="sync" role="status"><i></i><span>מתחבר…</span></div><button id="signout" class="btn quiet sm" type="button" hidden>יציאה</button></div></header>
+    <main id="view" aria-live="polite"></main>
+  </div>
+</div>
+<div id="toasts" role="status"></div>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithPopup,signInWithRedirect,signInWithCredential,getRedirectResult,GoogleAuthProvider,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {initializeFirestore,getFirestore,persistentLocalCache,persistentMultipleTabManager,doc as fDoc,collection as fCol,getDoc,setDoc,updateDoc,deleteDoc,onSnapshot,runTransaction} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+/* ---------- Firebase glue: exposes the small db interface the app uses ---------- */
+const firebaseConfig={
+  apiKey:"AIzaSyAwp_ToXLg3B3LlHOdJxBkHbKaAyP_zk6g",
+  authDomain:"hachatuna.firebaseapp.com",
+  projectId:"hachatuna",
+  storageBucket:"hachatuna.firebasestorage.app",
+  messagingSenderId:"799656679681",
+  appId:"1:799656679681:web:6fec691b9751ac759f2300"
+};
+function wrapSnap(s){return {id:s.id,exists:s.exists(),data:()=>s.exists()?s.data():undefined,metadata:s.metadata};}
+function makeDb(fdb){
+  const wrapRef=r=>({id:r.id,path:r.path,_ref:r,
+    get:async()=>wrapSnap(await getDoc(r)),
+    set:d=>setDoc(r,d),
+    update:d=>updateDoc(r,d),
+    delete:()=>deleteDoc(r),
+    onSnapshot:(next,err)=>onSnapshot(r,{includeMetadataChanges:true},s=>next(wrapSnap(s)),err)});
+  return {
+    doc:path=>wrapRef(fDoc(fdb,path)),
+    collection:path=>({path:path,
+      doc:id=>wrapRef(id?fDoc(fdb,path,id):fDoc(fCol(fdb,path))),
+      onSnapshot:(next,err)=>onSnapshot(fCol(fdb,path),{includeMetadataChanges:true},q=>next({docs:q.docs.map(wrapSnap),metadata:q.metadata}),err)}),
+    transact:fn=>runTransaction(fdb,tx=>fn({
+      get:async r=>wrapSnap(await tx.get(r._ref)),
+      set:(r,d)=>tx.set(r._ref,d),
+      update:(r,d)=>tx.update(r._ref,d),
+      delete:r=>tx.delete(r._ref)}))
+  };
+}
+/* Web client ID from Firebase console: Authentication > Sign-in method > Google > Web SDK configuration */
+const GOOGLE_CLIENT_ID='';
+const FB={ok:false};
+try{
+  const app=initializeApp(firebaseConfig);
+  const auth=getAuth(app);
+  let fdb;
+  try{fdb=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});}
+  catch(e){fdb=getFirestore(app);}
+  FB.db=makeDb(fdb);
+  FB.onUser=cb=>onAuthStateChanged(auth,cb);
+  FB.signOut=()=>signOut(auth);
+  FB.signIn=async()=>{
+    const p=new GoogleAuthProvider();
+    p.setCustomParameters({prompt:'select_account'});
+    const standalone=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone;
+    try{
+      if(standalone){await signInWithRedirect(auth,p);return '';}
+      await signInWithPopup(auth,p);return '';
+    }catch(e){
+      const c=(e&&e.code)||'unknown';
+      if(c==='auth/popup-blocked'||c==='auth/operation-not-supported-in-this-environment'){
+        try{await signInWithRedirect(auth,p);return '';}catch(e2){return (e2&&e2.code)||'unknown';}
+      }
+      if(c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request')return '';
+      return c;
+    }
+  };
+  FB.signInWithIdToken=async idToken=>{
+    try{await signInWithCredential(auth,GoogleAuthProvider.credential(idToken));return '';}
+    catch(e){return (e&&e.code)||'unknown';}
+  };
+  getRedirectResult(auth).catch(()=>{});
+  FB.ok=true;
+}catch(e){FB.error=String(e&&e.message||e);}
+
+(function(){
+'use strict';
+
+/* ---------- helpers ---------- */
+const DEV=Math.random().toString(36).slice(2,10);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const ls={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
+let ME=ls.get('wed-name')||'';
+const nf=new Intl.NumberFormat('he-IL');
+const money=n=>nf.format(Math.round(+n||0))+' ₪';
+const he=(a,b)=>String(a||'').localeCompare(String(b||''),'he',{numeric:true});
+const pl=(n,one,many)=>n===1?one:n+' '+many;
+const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const ppl=g=>Math.max(1,Math.round(+g.count||1));
+const validDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s);
+const parseD=s=>{const p=s.split('-').map(Number);return new Date(p[0],p[1]-1,p[2]);};
+const today0=()=>{const d=new Date();d.setHours(0,0,0,0);return d;};
+const daysUntil=s=>Math.round((parseD(s)-today0())/864e5);
+const fmtDate=(s,y)=>parseD(s).toLocaleDateString('he-IL',y?{day:'numeric',month:'long',year:'numeric'}:{day:'numeric',month:'short'});
+const isoDate=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const timeStr=ts=>new Date(ts).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
+
+const PROPS=new Set(['value','checked','disabled','selected','hidden','readOnly']);
+function el(tag,props,...kids){
+  const n=document.createElement(tag);
+  if(props){
+    for(const k of Object.keys(props)){
+      const v=props[k];
+      if(v==null||v===false)continue;
+      if(k==='class')n.className=v;
+      else if(k==='text')n.textContent=v;
+      else if(k==='style')n.style.cssText=v;
+      else if(k.slice(0,2)==='on')n.addEventListener(k.slice(2),v);
+      else if(PROPS.has(k))n[k]=v;
+      else n.setAttribute(k,v===true?'':v);
+    }
+  }
+  kids.forEach(k=>addKids(n,k));
+  return n;
+}
+function addKids(n,x){
+  if(x==null||x===false)return;
+  if(Array.isArray(x))x.forEach(y=>addKids(n,y));
+  else if(x instanceof Node)n.append(x);
+  else n.append(document.createTextNode(String(x)));
+}
+function fill(n){n.replaceChildren();for(let i=1;i<arguments.length;i++)addKids(n,arguments[i]);}
+function svg(inner){const s=document.createElement('span');s.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+inner+'</svg>';return s.firstChild;}
+
+/* ---------- schema ---------- */
+const O=a=>a.map(x=>typeof x==='string'?{v:x,l:x}:x);
+const RSVP=[{v:'pending',l:'ממתין'},{v:'yes',l:'מגיע'},{v:'maybe',l:'אולי'},{v:'no',l:'לא מגיע'}];
+const RSVP_L=Object.fromEntries(RSVP.map(o=>[o.v,o.l]));
+const GROUPS=O(['משפחה','חברים','עבודה','צבא ולימודים','שכנים','אחר']);
+const DIET=[{v:'none',l:'ללא הגבלה'},{v:'veg',l:'צמחוני'},{v:'vegan',l:'טבעוני'},{v:'gf',l:'ללא גלוטן'},{v:'other',l:'אחר (ראו הערה)'}];
+const VSTAT=[{v:'inquiry',l:'בבירור'},{v:'meeting',l:'פגישה או טעימה'},{v:'closed',l:'נסגר'},{v:'paid',l:'שולם במלואו'}];
+const VTYPES=O(['אולם או גן אירועים','קייטרינג','צילום','וידאו','DJ או להקה','עיצוב והפקה','פרחים','שמלה','חליפה','איפור ושיער','הזמנות','רב או רשם','הסעות','אחר']);
+const BCATS=O(['אולם וקייטרינג','צילום ווידאו','מוזיקה','לבוש ויופי','עיצוב ופרחים','הזמנות','טבעות','הסעות','ירח דבש','אחר']);
+const TCATS=O(['ספקים','לבוש','הזמנות','אורחים','משפטי ורישום','יום האירוע','אחר']);
+const nameA=()=>(S.data.meta&&S.data.meta.nameA)||'';
+const nameB=()=>(S.data.meta&&S.data.meta.nameB)||'';
+const SIDES=()=>[{v:'a',l:nameA()?'אורחי '+nameA():'צד א׳'},{v:'b',l:nameB()?'אורחי '+nameB():'צד ב׳'},{v:'both',l:'משותפים'}];
+const sideLabel=v=>(SIDES().find(o=>o.v===v)||{}).l||'';
+const tableOpts=()=>[{v:'',l:'ללא שולחן'}].concat([...S.data.tables.values()].sort((a,b)=>he(a.name,b.name)).map(t=>({v:t.id,l:t.name})));
+
+const SCHEMA={
+  tasks:{one:'משימה',fields:[
+    {k:'title',label:'מה צריך לעשות',type:'text',req:true,ph:'למשל: לסגור צלם'},
+    {k:'due',label:'עד מתי',type:'date'},
+    {k:'cat',label:'קטגוריה',type:'select',options:TCATS},
+    {k:'note',label:'הערות',type:'textarea'},
+    {k:'done',label:'המשימה הושלמה',type:'checkbox'}],
+    defaults:()=>({title:'',due:'',cat:'אחר',note:'',done:false})},
+  budget:{one:'סעיף',fields:[
+    {k:'name',label:'שם הסעיף',type:'text',req:true,ph:'למשל: צלם'},
+    {k:'cat',label:'קטגוריה',type:'select',options:BCATS},
+    {k:'planned',label:'מתוכנן',type:'number',money:true},
+    {k:'actual',label:'סכום סגור',type:'number',money:true,help:'מה שסוכם בפועל מול הספק. אם עוד לא נסגר, השאירו ריק.'},
+    {k:'paid',label:'שולם עד עכשיו',type:'number',money:true},
+    {k:'note',label:'הערות',type:'textarea'}],
+    defaults:()=>({name:'',cat:'אחר',planned:0,actual:0,paid:0,note:''})},
+  guests:{one:'אורח',fields:[
+    {k:'name',label:'שם',type:'text',req:true,ph:'שם האורח או המשפחה'},
+    {k:'count',label:'כמה אנשים (כולל מלווים)',type:'number',int:true,min:1},
+    {k:'rsvp',label:'אישור הגעה',type:'select',options:RSVP},
+    {k:'side',label:'מוזמן של',type:'select',options:SIDES},
+    {k:'group',label:'קבוצה',type:'select',options:GROUPS},
+    {k:'diet',label:'העדפת אוכל',type:'select',options:DIET},
+    {k:'tableId',label:'שולחן',type:'select',options:tableOpts},
+    {k:'gift',label:'מתנה שהתקבלה',type:'number',money:true},
+    {k:'phone',label:'טלפון',type:'tel'},
+    {k:'note',label:'הערות',type:'textarea'}],
+    defaults:()=>({name:'',count:1,rsvp:'pending',side:'both',group:'משפחה',diet:'none',tableId:'',gift:0,phone:'',note:''})},
+  vendors:{one:'ספק',fields:[
+    {k:'name',label:'שם הספק',type:'text',req:true},
+    {k:'type',label:'סוג',type:'select',options:VTYPES},
+    {k:'status',label:'סטטוס',type:'select',options:VSTAT},
+    {k:'price',label:'מחיר',type:'number',money:true},
+    {k:'phone',label:'טלפון',type:'tel'},
+    {k:'link',label:'קישור לאתר',type:'text',ph:'https://'},
+    {k:'note',label:'הערות',type:'textarea'}],
+    defaults:()=>({name:'',type:'אחר',status:'inquiry',price:0,phone:'',link:'',note:''})},
+  tables:{one:'שולחן',fields:[
+    {k:'name',label:'שם השולחן',type:'text',req:true,ph:'למשל: שולחן 1'},
+    {k:'capacity',label:'מספר מקומות',type:'number',int:true,min:1},
+    {k:'note',label:'הערות',type:'textarea'}],
+    defaults:()=>({name:'',capacity:10,note:''})},
+  meta:{one:'פרטים',fields:[
+    {k:'nameA',label:'שם ראשון',type:'text',ph:'למשל: נועה'},
+    {k:'nameB',label:'שם שני',type:'text',ph:'למשל: אורי'},
+    {k:'date',label:'תאריך החתונה',type:'date'},
+    {k:'venue',label:'מקום האירוע',type:'text'},
+    {k:'budget',label:'תקציב כולל',type:'number',money:true}],
+    defaults:()=>({nameA:'',nameB:'',date:'',venue:'',budget:0})}
+};
+const defOf=(coll,k)=>SCHEMA[coll].fields.find(f=>f.k===k);
+const norm=(d,v)=>!d?v:d.type==='number'?(+v||0):d.type==='checkbox'?!!v:(v==null?'':v);
+const nk=(coll,k,v)=>norm(defOf(coll,k),v);
+const optsOf=d=>typeof d.options==='function'?d.options():d.options;
+function pickDoc(coll,o){const r={};SCHEMA[coll].fields.forEach(f=>{r[f.k]=norm(f,o[f.k]);});return r;}
+
+const TEMPLATE=[
+ {d:365,c:'אחר',t:'לקבוע תקציב כולל ולחלק אותו לסעיפים'},
+ {d:365,c:'אורחים',t:'להכין רשימת מוזמנים ראשונית'},
+ {d:350,c:'ספקים',t:'לסגור אולם או גן אירועים'},
+ {d:330,c:'משפטי ורישום',t:'לבחור סוג נישואין (רבנות, אזרחי או בחו״ל) ולבדוק אילו מסמכים נדרשים'},
+ {d:300,c:'ספקים',t:'לסגור צלם'},
+ {d:300,c:'ספקים',t:'לסגור DJ או להקה'},
+ {d:270,c:'ספקים',t:'לסגור קייטרינג (אם האולם לא כולל)'},
+ {d:240,c:'ספקים',t:'לבחור מעצב אירוע ופרחים'},
+ {d:240,c:'לבוש',t:'להתחיל לחפש שמלה וחליפה'},
+ {d:210,c:'אחר',t:'לתכנן ירח דבש ולהזמין טיסות ומלון'},
+ {d:180,c:'ספקים',t:'לסגור איפור ושיער ולקבוע ניסיון איפור'},
+ {d:180,c:'ספקים',t:'להזמין הסעות לאורחים'},
+ {d:150,c:'אחר',t:'לבחור ולהזמין טבעות'},
+ {d:120,c:'הזמנות',t:'לעצב ולהזמין הזמנות'},
+ {d:120,c:'ספקים',t:'לקבוע טעימות תפריט'},
+ {d:90,c:'הזמנות',t:'לשלוח הזמנות ולפתוח מעקב אישורי הגעה'},
+ {d:90,c:'לבוש',t:'לסגור שמלה וחליפה ולקבוע מדידות'},
+ {d:75,c:'ספקים',t:'לקבוע פגישת תיאום עם הצלם ועם ה־DJ'},
+ {d:60,c:'יום האירוע',t:'להכין רשימת שירים לטקס ולריקודים'},
+ {d:45,c:'אורחים',t:'לטלפן לאורחים שעוד לא אישרו הגעה'},
+ {d:30,c:'אורחים',t:'לתכנן סידורי הושבה'},
+ {d:30,c:'לבוש',t:'מדידה אחרונה ותיקונים לשמלה ולחליפה'},
+ {d:21,c:'ספקים',t:'לאשר מספר מוזמנים סופי מול האולם והקייטרינג'},
+ {d:14,c:'ספקים',t:'לשלם יתרות לספקים'},
+ {d:10,c:'יום האירוע',t:'להכין לוח זמנים ליום החתונה ולשלוח לספקים'},
+ {d:7,c:'משפטי ורישום',t:'לוודא שכל המסמכים לטקס מוכנים'},
+ {d:5,c:'יום האירוע',t:'לחלק תפקידים: מעטפות, טבעות וקבלת פני האורחים'},
+ {d:2,c:'יום האירוע',t:'להכין תיק ליום החתונה (טבעות, תעודות זהות, מסמכים)'},
+ {d:400,c:'אחר',t:'לקבוע תאריך משוער ולדבר עם המשפחות על התקציב'},
+ {d:380,c:'ספקים',t:'לבדוק זמינות של אולמות ולקבוע סיורים'},
+ {d:300,c:'ספקים',t:'לסגור מפיק או מנהל אירוע (אם צריך)'},
+ {d:270,c:'ספקים',t:'לסגור רב או מסדר טקס'},
+ {d:270,c:'אחר',t:'לבחור עדים, שושבינים וחברים שילוו את הטקס ולעדכן אותם'},
+ {d:150,c:'אחר',t:'לסגור מקום לינה ללילה שאחרי החתונה'},
+ {d:120,c:'משפטי ורישום',t:'לקבוע מועד להרשמה לרבנות או לרשם הנישואין'},
+ {d:120,c:'ספקים',t:'להזמין עוגה וקינוחים'},
+ {d:120,c:'לבוש',t:'לתאם לבוש להורים ולשושבינים'},
+ {d:90,c:'לבוש',t:'להשלים אביזרים: נעליים, תכשיטים, רעלה או עניבה'},
+ {d:90,c:'אחר',t:'להשתתף בהכנה לנישואין (אם רלוונטי)'},
+ {d:90,c:'אחר',t:'לתכנן מסיבת רווקים ורווקות'},
+ {d:60,c:'אחר',t:'לקנות מתנות תודה להורים ולעדים'},
+ {d:45,c:'ספקים',t:'להכין לצלם רשימת תמונות חובה'},
+ {d:30,c:'אחר',t:'לבחור ולהכין את הנוסח לטקס ולנאומים'},
+ {d:21,c:'יום האירוע',t:'להכין שלטי שולחנות וספר אורחים'},
+ {d:10,c:'אורחים',t:'לשלוח לאורחים הוראות הגעה, חניה ושעות'},
+ {d:5,c:'יום האירוע',t:'לבדוק תחזית מזג אוויר ולהכין תוכנית חלופית אם האירוע בחוץ'},
+ {d:3,c:'יום האירוע',t:'להעביר לאולם את כל הציוד: שלטים, מתנות וקישוטים'},
+ {d:-1,c:'אחר',t:'לשלם יתרות אחרונות לספקים ולהודות להם'},
+ {d:-7,c:'אורחים',t:'לסכם מתנות ומעטפות ולשלוח תודות לאורחים'},
+ {d:-14,c:'משפטי ורישום',t:'לעדכן מעמד אישי ושם משפחה במשרדים הרלוונטיים (אם רלוונטי)'},
+ {d:-30,c:'ספקים',t:'לקבל מהצלם את התמונות והאלבום'}
+];
+
+/* ---------- state ---------- */
+const COLLS=['tasks','budget','guests','vendors','tables'];
+const S={
+  view:'home',mounted:null,db:null,
+  data:{tasks:new Map(),budget:new Map(),guests:new Map(),vendors:new Map(),tables:new Map(),meta:null,photos:new Map()},
+  live:{},slow:false,inflight:0,firstRun:false,editing:null,
+  ui:{tasks:{filter:'open',cat:'all'},guests:{q:'',rsvp:'all',side:'all'}}
+};
+
+/* ---------- toasts & modals ---------- */
+function toast(msg,opts){
+  opts=opts||{};
+  const box=document.getElementById('toasts');
+  const t=el('div',{class:'toast'},el('span',{text:msg}));
+  if(opts.action){t.append(el('button',{type:'button',text:opts.action.label,onclick:()=>{opts.action.fn();t.remove();}}));}
+  box.append(t);
+  setTimeout(()=>t.remove(),opts.ms||5000);
+}
+const modalStack=[];
+function openModal(o){
+  const prev=document.activeElement;
+  const tid='mt'+Math.random().toString(36).slice(2,7);
+  const dismissable=o.dismissable!==false;
+  const m={dirty:false,closed:false,dismissable};
+  const sheet=el('div',{class:'sheet',role:'dialog','aria-modal':'true','aria-labelledby':tid},
+    el('div',{class:'sheet-head'},el('h2',{id:tid,text:o.title}),
+      dismissable?el('button',{class:'icon-btn',type:'button','aria-label':'סגירה',onclick:()=>m.close(),text:'×'}):null),
+    el('div',{class:'sheet-body'},o.content));
+  const overlay=el('div',{class:'overlay',onmousedown:e=>{if(e.target===overlay&&dismissable&&!m.dirty)m.close();}},sheet);
+  m.el=overlay;
+  m.close=function(){
+    if(m.closed)return;m.closed=true;overlay.remove();
+    const i=modalStack.indexOf(m);if(i>=0)modalStack.splice(i,1);
+    if(!modalStack.length)document.body.classList.remove('modal-open');
+    try{if(prev&&prev.focus)prev.focus();}catch(e){}
+    if(o.onClose)o.onClose();
+  };
+  document.body.append(overlay);
+  document.body.classList.add('modal-open');
+  modalStack.push(m);
+  setTimeout(()=>{
+    const f=o.focus?sheet.querySelector(o.focus):(sheet.querySelector('input:not([type=checkbox]):not([type=radio]),textarea')||sheet.querySelector('.sheet-body button'));
+    if(f&&f.focus)f.focus();
+  },40);
+  return m;
+}
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&modalStack.length){const m=modalStack[modalStack.length-1];if(m.dismissable)m.close();}
+});
+function askConfirm(o){
+  return new Promise(res=>{
+    let done=false,m;
+    const fin=v=>{if(done)return;done=true;if(m)m.close();res(v);};
+    const body=el('div',{},el('p',{class:'lead',text:o.text}),
+      el('div',{class:'actions'},
+        el('button',{class:'btn '+(o.danger?'danger':'primary'),type:'button',onclick:()=>fin(true),text:o.yes||'אישור'}),
+        el('button',{class:'btn',type:'button',onclick:()=>fin(false),text:o.no||'ביטול'})));
+    m=openModal({title:o.title,content:body,onClose:()=>fin(false),focus:'.actions .btn.primary,.actions .btn.danger'});
+  });
+}
+
+/* ---------- writes with overwrite protection ----------
+   Every document carries a revision number (rev). A save runs as a Firestore transaction:
+   it re-reads the document and compares revisions. If someone else changed it meanwhile, fields
+   are merged three ways (what I started from, what I changed, what is there now); only fields
+   changed on both sides in different ways ask the user to choose. */
+const refOf=(coll,id)=>S.db.collection(coll).doc(id);
+const metaRef=()=>S.db.doc('meta/wedding');
+const chains=new Map();
+function enqueue(key,fn){
+  const prev=chains.get(key)||Promise.resolve();
+  const p=prev.catch(()=>{}).then(fn);
+  chains.set(key,p);
+  p.then(()=>{if(chains.get(key)===p)chains.delete(key);},()=>{if(chains.get(key)===p)chains.delete(key);});
+  return p;
+}
+async function run(fn){
+  S.inflight++;scheduleRender();
+  try{
+    for(let a=0;;a++){
+      try{return await fn();}
+      catch(e){if(e&&e.code==='unavailable'&&a<1){await sleep(500+Math.random()*500);continue;}throw e;}
+    }
+  }catch(e){return {status:'error',code:e&&e.code};}
+  finally{S.inflight--;scheduleRender();}
+}
+const stamp=()=>({upd:ME||'מישהו',dev:DEV,updAt:Date.now()});
+const refFor=(coll,id)=>coll==='meta'?metaRef():refOf(coll,id);
+
+function guardedUpdate(coll,id,base,changes){
+  const ref=refFor(coll,id);
+  return enqueue(coll+'/'+id,()=>run(()=>S.db.transact(async t=>{
+    const snap=await t.get(ref);
+    const theirs=snap.exists?snap.data():null;
+    if(!theirs||theirs.rev==null)return {status:'gone'};
+    const apply=Object.assign({},changes);
+    let merged=false;
+    if(theirs.rev!==base.rev){
+      const conflicts=[];
+      Object.keys(changes).forEach(k=>{
+        if(eq(nk(coll,k,theirs[k]),nk(coll,k,base[k])))return;
+        if(eq(nk(coll,k,theirs[k]),nk(coll,k,changes[k]))){delete apply[k];return;}
+        conflicts.push({k:k,base:base[k],mine:changes[k],theirs:theirs[k]});
+      });
+      if(conflicts.length)return {status:'conflict',conflicts:conflicts,theirs:Object.assign({id:id},theirs)};
+      merged=theirs.dev!==DEV;
+    }
+    t.update(ref,Object.assign({},apply,stamp(),{rev:theirs.rev+1}));
+    return {status:'ok',merged:merged};
+  })));
+}
+function guardedDelete(coll,id,base,force){
+  const ref=refOf(coll,id);
+  return enqueue(coll+'/'+id,()=>run(()=>S.db.transact(async t=>{
+    const snap=await t.get(ref);
+    const cur=snap.exists?snap.data():null;
+    if(!cur||cur.rev==null)return {status:'ok',old:base};
+    if(!force&&cur.rev!==base.rev)return {status:'changed',theirs:Object.assign({id:id},cur)};
+    t.delete(ref);
+    return {status:'ok',old:cur};
+  })));
+}
+function createDoc(coll,vals,id){
+  return run(async()=>{
+    const ref=id?refOf(coll,id):S.db.collection(coll).doc();
+    await ref.set(Object.assign(pickDoc(coll,vals),stamp(),{rev:1}));
+    return {status:'ok',id:ref.id};
+  });
+}
+function createMeta(vals){
+  return run(()=>S.db.transact(async t=>{
+    const snap=await t.get(metaRef());
+    if(snap.exists&&snap.data().rev!=null)return {status:'exists'};
+    t.set(metaRef(),Object.assign(pickDoc('meta',vals),stamp(),{rev:1}));
+    return {status:'ok'};
+  }));
+}
+function errText(code){
+  if(code==='permission-denied')return 'אין לך הרשאת עריכה בחשבון הזה.';
+  if(code==='resource-exhausted')return 'חרגתם ממכסת השימוש החינמית של היום. נסו שוב מחר.';
+  if(code==='aborted')return 'הפריט נערך כרגע במקום אחר. נסו שוב בעוד רגע.';
+  return 'השמירה לא הצליחה. בדקו את החיבור ונסו שוב.';
+}
+async function saveWithResolve(coll,id,base,changes){
+  let b=base,c=changes;
+  for(let i=0;i<4;i++){
+    const r=await guardedUpdate(coll,id,b,c);
+    if(r.status!=='conflict')return r;
+    const choice=await askConflict(coll,r);
+    if(!choice)return {status:'cancel'};
+    c=Object.assign({},c);
+    r.conflicts.forEach(cf=>{if(choice[cf.k]==='theirs')delete c[cf.k];});
+    b=r.theirs;
+    if(!Object.keys(c).length)return {status:'ok',merged:false};
+  }
+  return {status:'busy'};
+}
+async function restoreDoc(coll,id,data){
+  const r=coll==='meta'?await createMeta(data):await createDoc(coll,data,id);
+  if(r.status==='ok')toast('הפריט שוחזר');else toast(errText(r.code));
+  return r.status==='ok';
+}
+/* returns true when saved. data = full values to restore if the item was deleted elsewhere */
+async function handleResult(r,coll,id,data){
+  if(r.status==='ok'){if(r.merged)toast('נשמר ומוזג עם שינוי שנעשה במכשיר אחר');return true;}
+  if(r.status==='cancel')return false;
+  if(r.status==='busy'){toast('הפריט נערך כרגע ממכשיר אחר. נסו שוב בעוד רגע.');return false;}
+  if(r.status==='gone'){
+    const yes=await askConfirm({title:'הפריט נמחק ממכשיר אחר',text:'הפריט נמחק בזמן שערכתם אותו. לשחזר אותו עם השינויים שלכם?',yes:'שחזור',no:'לא, להשאיר מחוק'});
+    if(yes)return restoreDoc(coll,id,data);
+    return false;
+  }
+  toast(errText(r.code));return false;
+}
+async function quickUpdate(coll,id,patch){
+  const prev=S.data[coll].get(id);if(!prev)return false;
+  S.data[coll].set(id,Object.assign({},prev,patch));scheduleRender();
+  const r=await saveWithResolve(coll,id,prev,patch);
+  const ok=await handleResult(r,coll,id,Object.assign({},pickDoc(coll,prev),patch));
+  if(!ok){const cur=S.data[coll].get(id);if(cur&&cur.rev===prev.rev)S.data[coll].set(id,prev);scheduleRender();}
+  return ok;
+}
+async function deleteItem(coll,item,afterClose){
+  const sc=SCHEMA[coll];
+  const title=item.title||item.name||sc.one;
+  const yes=await askConfirm({title:'למחוק את "'+title+'"?',text:'אפשר יהיה לבטל מיד אחרי המחיקה.',yes:'מחיקה',danger:true});
+  if(!yes)return false;
+  let r=await guardedDelete(coll,item.id,item,false);
+  if(r.status==='changed'){
+    const again=await askConfirm({title:'הפריט עודכן',text:'הפריט עודכן על ידי '+(r.theirs.upd||'מישהו')+' מאז שפתחתם אותו. למחוק בכל זאת?',yes:'מחיקה',danger:true});
+    if(!again)return false;
+    r=await guardedDelete(coll,item.id,item,true);
+  }
+  if(r.status!=='ok'){toast(r.status==='busy'?'הפריט נערך כרגע ממכשיר אחר. נסו שוב.':errText(r.code));return false;}
+  if(afterClose)afterClose();
+  const old=pickDoc(coll,r.old||item);
+  toast('נמחק: '+title,{action:{label:'ביטול',fn:()=>{createDoc(coll,old,item.id).then(x=>{if(x.status!=='ok')toast(errText(x.code));});}},ms:7000});
+  return true;
+}
+
+/* ---------- conflict dialog ---------- */
+function showVal(def,v){
+  if(def.type==='checkbox')return v?'כן':'לא';
+  if(def.type==='number')return def.money?money(v):String(+v||0);
+  if(def.type==='date')return validDate(v)?fmtDate(v,true):'ללא';
+  if(def.type==='select'){const o=optsOf(def).find(x=>x.v===v);return o?o.l:(v||'ללא');}
+  return v?String(v):'ללא';
+}
+function askConflict(coll,r){
+  return new Promise(resolve=>{
+    let done=false,m;
+    const fin=v=>{if(done)return;done=true;if(m)m.close();resolve(v);};
+    const choice={};
+    const who=r.theirs.upd||'מישהו';
+    const at=r.theirs.updAt?' ב־'+timeStr(r.theirs.updAt):'';
+    const body=el('div',{},el('p',{class:'lead',text:'הפריט עודכן על ידי '+who+at+' בזמן שערכתם אותו. בחרו מה לשמור בכל שדה שהתנגש. שאר השינויים שלכם נשמרים כרגיל.'}));
+    r.conflicts.forEach((c,i)=>{
+      const def=defOf(coll,c.k)||{label:c.k,type:'text'};
+      choice[c.k]='theirs';
+      const name='cf'+i;
+      const mk=(title,val,v)=>el('label',{class:'choice'},
+        el('input',{type:'radio',name:name,checked:v==='theirs',onchange:()=>{choice[c.k]=v;}}),
+        el('span',{},el('b',{text:title}),el('span',{class:'val',text:showVal(def,val)})));
+      body.append(el('fieldset',{class:'cf'},el('legend',{text:def.label}),mk('הגרסה שלכם',c.mine,'mine'),mk('הגרסה של '+who,c.theirs,'theirs')));
+    });
+    body.append(el('div',{class:'actions'},
+      el('button',{class:'btn primary',type:'button',text:'שמירה',onclick:()=>fin(choice)}),
+      el('button',{class:'btn',type:'button',text:'ביטול',onclick:()=>fin(null)})));
+    m=openModal({title:'מישהו שינה את זה לפניכם',content:body,onClose:()=>fin(null),dismissable:true});
+  });
+}
+
+/* ---------- forms ---------- */
+function buildField(def,value){
+  const id='f-'+def.k;
+  let input;
+  if(def.type==='select'){
+    input=el('select',{id:id});
+    const opts=optsOf(def);let found=false;
+    opts.forEach(o=>{const op=el('option',{value:o.v,text:o.l});if(o.v===value){op.selected=true;found=true;}input.append(op);});
+    if(!found&&value){const op=el('option',{value:value,text:String(value)});op.selected=true;input.append(op);}
+  }else if(def.type==='number'){
+    input=el('input',{id:id,type:'number',inputmode:def.int?'numeric':'decimal',min:def.min==null?0:def.min,step:def.int?'1':'any'});
+    input.value=value?String(value):'';
+  }else if(def.type==='date'){input=el('input',{id:id,type:'date'});input.value=validDate(value)?value:'';}
+  else if(def.type==='textarea'){input=el('textarea',{id:id,rows:3});input.value=value||'';}
+  else if(def.type==='checkbox'){input=el('input',{id:id,type:'checkbox',class:'check'});input.checked=!!value;}
+  else{input=el('input',{id:id,type:def.type==='tel'?'tel':'text',autocomplete:'off',placeholder:def.ph||''});input.value=value||'';}
+  const wrap=def.type==='checkbox'
+    ?el('div',{class:'field inline'},input,el('label',{for:id,text:def.label}))
+    :el('div',{class:'field'},el('label',{for:id,text:def.label}),input,def.help?el('div',{class:'help',text:def.help}):null);
+  return {wrap:wrap,input:input};
+}
+function readField(def,input){
+  if(def.type==='number'){let n=Number(input.value);if(input.value===''||!Number.isFinite(n))n=0;const mn=def.min==null?0:def.min;if(n<mn)n=input.value===''&&!def.min?0:mn;return n;}
+  if(def.type==='checkbox')return input.checked;
+  if(def.type==='select')return input.value;
+  return input.value.trim();
+}
+function diffVals(coll,vals,base){
+  const ch={};
+  SCHEMA[coll].fields.forEach(d=>{if(!eq(norm(d,vals[d.k]),norm(d,base[d.k])))ch[d.k]=vals[d.k];});
+  return ch;
+}
+function openEditor(coll,item,defaults){
+  const sc=SCHEMA[coll];
+  const isNew=!item;
+  const base=item?Object.assign({},item):null;
+  const v0=isNew?Object.assign(sc.defaults(),defaults||{}):base;
+  const inputs={};
+  const err=el('div',{class:'form-error',hidden:true,role:'alert'});
+  const notice=el('div',{class:'notice',hidden:true,role:'status'});
+  const saveBtn=el('button',{class:'btn primary',type:'submit',text:'שמירה'});
+  const form=el('form',{novalidate:true});
+  let m;
+  const changed=()=>{m.dirty=true;};
+  form.append(notice);
+  sc.fields.forEach(def=>{
+    if(coll==='tasks'&&def.k==='done'&&isNew)return;
+    const f=buildField(def,v0[def.k]);inputs[def.k]=f.input;
+    f.input.addEventListener('input',changed);f.input.addEventListener('change',changed);
+    form.append(f.wrap);
+  });
+  form.append(err);
+  const actions=el('div',{class:'actions'},saveBtn,el('button',{class:'btn',type:'button',text:'ביטול',onclick:()=>m.close()}));
+  if(!isNew&&coll!=='meta')actions.append(el('button',{class:'btn quiet bad push',type:'button',text:'מחיקה',onclick:()=>deleteItem(coll,item,()=>m.close())}));
+  form.append(actions);
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();
+    const vals={};
+    sc.fields.forEach(d=>{if(inputs[d.k])vals[d.k]=readField(d,inputs[d.k]);else vals[d.k]=v0[d.k];});
+    const bad=sc.fields.find(d=>d.req&&!vals[d.k]);
+    if(bad){err.textContent='צריך למלא: '+bad.label;err.hidden=false;inputs[bad.k].focus();return;}
+    err.hidden=true;saveBtn.disabled=true;saveBtn.textContent='שומר…';
+    let ok;
+    if(isNew){
+      const r=await createDoc(coll,vals);
+      ok=r.status==='ok';if(ok)toast(sc.one+' נוסף');else toast(errText(r.code));
+    }else{
+      const ch=diffVals(coll,vals,base);
+      if(!Object.keys(ch).length){m.close();return;}
+      const r=await saveWithResolve(coll,item.id,base,ch);
+      ok=await handleResult(r,coll,item.id,vals);
+    }
+    if(ok)m.close();else{saveBtn.disabled=false;saveBtn.textContent='שמירה';}
+  });
+  m=openModal({title:isNew?(coll==='tasks'?'משימה חדשה':coll==='guests'?'אורח חדש':coll==='budget'?'סעיף חדש':coll==='vendors'?'ספק חדש':'שולחן חדש'):(coll==='meta'?'פרטי החתונה':'עריכה'),content:form,onClose:()=>{if(S.editing&&S.editing.m===m)S.editing=null;}});
+  if(!isNew)S.editing={m:m,coll:coll,id:item.id,base:base,notice:notice};
+  return m;
+}
+function checkStale(coll){
+  const e=S.editing;if(!e||e.coll!==coll)return;
+  const cur=coll==='meta'?S.data.meta:S.data[coll].get(e.id);
+  if(!cur){if(coll!=='meta'&&S.live[coll]){e.notice.textContent='הפריט נמחק ממכשיר אחר. אם תשמרו, נציע לשחזר אותו.';e.notice.hidden=false;}return;}
+  if(cur.rev>e.base.rev&&cur.dev!==DEV){
+    e.notice.textContent='הפריט עודכן על ידי '+(cur.upd||'מישהו')+' ב־'+timeStr(cur.updAt||Date.now())+'. בשמירה נמזג את השינויים.';
+    e.notice.hidden=false;
+  }
+}
+
+/* ---------- derived data ---------- */
+function taskStats(){
+  const t=[...S.data.tasks.values()];
+  const open=t.filter(x=>!x.done);
+  const overdue=open.filter(x=>validDate(x.due)&&daysUntil(x.due)<0);
+  const soon=open.filter(x=>validDate(x.due)&&daysUntil(x.due)>=0&&daysUntil(x.due)<=7);
+  return {all:t,total:t.length,done:t.length-open.length,open:open,overdue:overdue,soon:soon};
+}
+function budgetStats(){
+  const items=[...S.data.budget.values()];
+  let planned=0,est=0,paid=0,due=0;
+  items.forEach(b=>{const p=+b.planned||0,a=+b.actual||0,pd=+b.paid||0;planned+=p;est+=a>0?a:p;paid+=pd;if(a>0)due+=Math.max(0,a-pd);});
+  const total=+(S.data.meta&&S.data.meta.budget)||0;
+  return {items:items,planned:planned,est:est,paid:paid,due:due,total:total,left:total-est};
+}
+function guestStats(){
+  const gs=[...S.data.guests.values()];
+  const c={pending:0,yes:0,maybe:0,no:0};let gift=0;
+  gs.forEach(g=>{c[c[g.rsvp]!==undefined?g.rsvp:'pending']+=ppl(g);gift+=+g.gift||0;});
+  return {gs:gs,c:c,total:c.pending+c.yes+c.maybe+c.no,gift:gift};
+}
+function seatData(){
+  const tables=[...S.data.tables.values()].sort((a,b)=>he(a.name,b.name));
+  const ids=new Set(tables.map(t=>t.id));
+  const guests=[...S.data.guests.values()].filter(g=>g.rsvp!=='no').sort((a,b)=>he(a.name,b.name));
+  const by=new Map(tables.map(t=>[t.id,[]]));const un=[];
+  guests.forEach(g=>{if(g.tableId&&ids.has(g.tableId))by.get(g.tableId).push(g);else un.push(g);});
+  const sum=a=>a.reduce((s,g)=>s+ppl(g),0);
+  const used=t=>sum(by.get(t.id));
+  const over=tables.filter(t=>used(t)>(+t.capacity||0));
+  const unYes=un.filter(g=>g.rsvp==='yes');
+  return {tables:tables,by:by,un:un,unYes:unYes,sum:sum,used:used,over:over,total:sum(guests),seated:sum(guests)-sum(un)};
+}
+
+/* ---------- views ---------- */
+const views={};
+const TABS=[
+ {id:'home',label:'ראשי',icon:'<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/>'},
+ {id:'tasks',label:'משימות',icon:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/>'},
+ {id:'budget',label:'תקציב',icon:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/><circle cx="16.5" cy="14.5" r="1"/>'},
+ {id:'guests',label:'אורחים',icon:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M17 14.2c2.4 0 4 1.8 4 4.3"/>'},
+ {id:'vendors',label:'ספקים',icon:'<rect x="3" y="8" width="18" height="12" rx="2.5"/><path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>'},
+ {id:'seating',label:'הושבה',icon:'<circle cx="12" cy="12" r="4"/><circle cx="12" cy="3.8" r="1.6"/><circle cx="12" cy="20.2" r="1.6"/><circle cx="3.8" cy="12" r="1.6"/><circle cx="20.2" cy="12" r="1.6"/>'}
+];
+function go(id,after){if(after)after();if(location.hash==='#'+id)route();else location.hash=id;}
+
+function pageHead(title,actions){return el('div',{class:'page-head'},el('h1',{text:title}),el('div',{class:'page-actions'},actions));}
+function emptyState(title,text,btns){return el('div',{class:'card empty'},el('h3',{text:title}),el('p',{class:'muted',text:text}),el('div',{class:'page-actions'},btns));}
+function addBtn(label,fn,primary){return el('button',{class:'btn'+(primary===false?'':' primary'),type:'button',text:label,onclick:fn});}
+
+/* home */
+views.home={
+  mount(){},
+  update(root){
+    const m=S.data.meta;
+    if(!m&&!S.live.meta){fill(root,el('div',{class:'card skeleton',text:'טוען…'}));return;}
+    const names=[nameA(),nameB()].filter(Boolean).join(' ו')||'החתונה שלנו';
+    const hasDate=m&&validDate(m.date);
+    const d=hasDate?daysUntil(m.date):null;
+    const countEl=!hasDate?el('div',{class:'when',text:'עוד לא נקבע תאריך'}):
+      d>0?el('div',{class:'count'},el('b',{class:'num',text:String(d)}),el('span',{text:d===1?'יום לחתונה':'ימים לחתונה'}),d>14?el('span',{class:'when',text:'('+Math.round(d/7)+' שבועות)'}):null):
+      d===0?el('div',{class:'count'},el('b',{text:'היום!'})):
+      el('div',{class:'when',text:'החתונה הייתה לפני '+pl(-d,'יום','ימים')});
+    const mp=S.data.photos.get('photo-main');
+    const hasP=!!(mp&&safeImg(mp));
+    const hero=el('div',{class:'card hero'+(hasP?' has-photo':''),style:hasP?'background-image:linear-gradient(180deg,rgba(10,30,28,.15),rgba(10,30,28,.8)),url("'+photoUrl(mp)+'")':null},
+      el('div',{class:'names',text:names}),
+      hasDate?el('div',{class:'when',text:fmtDate(m.date,true)+(m.venue?' · '+m.venue:'')}):(m&&m.venue?el('div',{class:'when',text:m.venue}):null),
+      countEl,
+      el('div',{class:'page-actions'},
+        el('button',{class:'btn',type:'button',text:'עריכת פרטי החתונה',onclick:openMetaEditor}),
+        el('button',{class:'btn',type:'button',text:hasP?'החלפת תמונה ראשית':'הוספת תמונה ראשית',onclick:()=>{if(hasP)openPhoto('photo-main');else addPhoto('photo-main');}})));
+    const ts=taskStats(),bs=budgetStats(),gs=guestStats(),sd=seatData();
+    const tile=(label,big,sub,pct,tone,to)=>el('button',{class:'card tile',type:'button',onclick:()=>go(to)},
+      el('span',{class:'label',text:label}),el('span',{class:'big num',text:big}),
+      pct==null?null:el('div',{class:'bar '+(tone||'')},el('i',{style:'width:'+Math.max(0,Math.min(100,pct))+'%'})),
+      el('span',{class:'sub',text:sub}));
+    const tiles=el('div',{class:'tiles'},
+      tile('משימות',ts.done+' מתוך '+ts.total,ts.total?Math.round(100*ts.done/ts.total)+'% הושלמו':'עוד אין משימות',ts.total?100*ts.done/ts.total:0,'','tasks'),
+      tile('תקציב',bs.total?money(bs.est):money(bs.est),bs.total?(bs.left>=0?'נשארו '+money(bs.left)+' מתוך '+money(bs.total):'חריגה של '+money(-bs.left)):'עוד לא הוגדר תקציב כולל',bs.total?100*bs.est/bs.total:null,bs.total&&bs.left<0?'bad':'','budget'),
+      tile('אורחים',gs.c.yes+' מגיעים',gs.total?pl(gs.total,'מוזמן אחד','מוזמנים')+' · '+gs.c.pending+' ממתינים':'עוד אין אורחים',gs.total?100*gs.c.yes/gs.total:null,'good','guests'),
+      tile('הושבה',sd.seated+' מתוך '+sd.total,S.data.tables.size?pl(S.data.tables.size,'שולחן אחד','שולחנות'):'עוד אין שולחנות',sd.total?100*sd.seated/sd.total:null,'','seating'));
+    const alerts=[];
+    if(!hasDate)alerts.push({tone:'warn',text:'קבעו תאריך חתונה כדי לראות ספירה לאחור',fn:openMetaEditor});
+    if(ts.overdue.length)alerts.push({tone:'bad',text:pl(ts.overdue.length,'משימה אחת באיחור','משימות באיחור'),fn:()=>go('tasks',()=>{S.ui.tasks.filter='open';})});
+    if(ts.soon.length)alerts.push({tone:'warn',text:pl(ts.soon.length,'משימה אחת','משימות')+' ל־7 הימים הקרובים',fn:()=>go('tasks')});
+    if(bs.total&&bs.left<0)alerts.push({tone:'bad',text:'חריגה מהתקציב ב־'+money(-bs.left),fn:()=>go('budget')});
+    if(sd.over.length)alerts.push({tone:'bad',text:pl(sd.over.length,'שולחן אחד עם יותר מדי אנשים','שולחנות עם יותר מדי אנשים'),fn:()=>go('seating')});
+    if(S.data.tables.size&&sd.unYes.length)alerts.push({tone:'warn',text:pl(sd.sum(sd.unYes),'אורח שאישר ועדיין בלי שולחן','אורחים שאישרו ועדיין בלי שולחן'),fn:()=>go('seating')});
+    if(hasDate&&d<=45&&d>=0&&gs.c.pending>0)alerts.push({tone:'warn',text:gs.c.pending+' מוזמנים עוד לא אישרו הגעה',fn:()=>go('guests',()=>{S.ui.guests.rsvp='pending';})});
+    const alertBox=el('div',{class:'alerts'},alerts.length?alerts.map(a=>el('button',{class:'alert '+a.tone,type:'button',onclick:a.fn},el('b',{text:a.text}),el('span',{text:'‹'}))):el('div',{class:'alert good'},el('b',{text:'הכול בשליטה. אין כרגע משהו שדורש תשומת לב.'})));
+    const next=ts.open.slice().sort(byDue).slice(0,5);
+    const nextBox=next.length?el('div',{class:'card list'},next.map(taskRow)):el('div',{class:'card muted',text:ts.total?'כל המשימות הושלמו.':'עוד אין משימות. אפשר להוסיף בלשונית משימות.'});
+    fill(root,el('div',{class:'stack'},hero,photoSection(),tiles,el('section',{},el('h2',{class:'sec',text:'דורש תשומת לב'}),alertBox),el('section',{},el('h2',{class:'sec',text:'המשימות הקרובות'}),nextBox)));
+  }
+};
+
+/* tasks */
+function byDue(a,b){
+  const da=validDate(a.due)?a.due:'9999',db2=validDate(b.due)?b.due:'9999';
+  return da<db2?-1:da>db2?1:he(a.title,b.title);
+}
+function dueLabel(t){
+  if(!validDate(t.due))return null;
+  const d=daysUntil(t.due);
+  if(t.done)return {text:fmtDate(t.due),cls:''};
+  if(d<0)return {text:d===-1?'באיחור של יום':'באיחור של '+(-d)+' ימים',cls:'late'};
+  if(d===0)return {text:'היום',cls:'soon'};
+  if(d===1)return {text:'מחר',cls:'soon'};
+  if(d<=7)return {text:'בעוד '+d+' ימים',cls:'soon'};
+  return {text:fmtDate(t.due),cls:''};
+}
+function taskRow(t){
+  const dl=dueLabel(t);
+  const cb=el('input',{type:'checkbox',class:'check',checked:!!t.done,'aria-label':'סימון כהושלמה: '+t.title,onchange:e=>quickUpdate('tasks',t.id,{done:e.target.checked})});
+  return el('div',{class:'row'+(t.done?' done':'')},
+    el('label',{class:'check-wrap'},cb),
+    el('button',{class:'row-main',type:'button',onclick:()=>openEditor('tasks',t)},
+      el('span',{class:'row-title',text:t.title}),
+      el('span',{class:'row-meta'},t.cat?el('span',{text:t.cat}):null,dl?el('span',{class:dl.cls,text:dl.text}):null,t.note?el('span',{text:'יש הערה'}):null)));
+}
+views.tasks={
+  refs:null,
+  mount(root){
+    const R={};const ui=S.ui.tasks;
+    R.title=el('input',{type:'text',id:'quick-task',placeholder:'הוסיפו משימה ולחצו Enter',autocomplete:'off','aria-label':'משימה חדשה'});
+    const quick=el('form',{class:'quick',onsubmit:async e=>{
+      e.preventDefault();const v=R.title.value.trim();if(!v)return;R.title.value='';
+      const r=await createDoc('tasks',Object.assign(SCHEMA.tasks.defaults(),{title:v}));
+      if(r.status!=='ok')toast(errText(r.code));
+    }},R.title,el('button',{class:'btn primary',type:'submit',text:'הוספה'}));
+    R.seg=el('div',{class:'seg',role:'group','aria-label':'סינון משימות'});
+    [['open','פתוחות'],['done','הושלמו'],['all','הכול']].forEach(p=>{
+      R.seg.append(el('button',{type:'button','data-f':p[0],text:p[1],onclick:()=>{ui.filter=p[0];views.tasks.update();}}));
+    });
+    R.cat=el('select',{'aria-label':'קטגוריה',onchange:e=>{ui.cat=e.target.value;views.tasks.update();}},el('option',{value:'all',text:'כל הקטגוריות'}),TCATS.map(c=>el('option',{value:c.v,text:c.l})));
+    R.list=el('div',{class:'stack'});
+    root.append(pageHead('משימות',[el('button',{class:'btn',type:'button',text:'משימות מומלצות',onclick:loadTemplate}),addBtn('משימה חדשה',()=>openEditor('tasks',null))]),quick,el('div',{class:'toolbar'},R.seg,R.cat),R.list);
+    this.refs=R;
+  },
+  update(){
+    const R=this.refs,ui=S.ui.tasks;if(!R)return;
+    R.seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.f===ui.filter)));
+    R.cat.value=ui.cat;
+    const all=[...S.data.tasks.values()];
+    if(!all.length){
+      fill(R.list,S.live.tasks?emptyState('עוד אין משימות','אפשר להקליד משימה למעלה, או לטעון רשימה מומלצת שמתאימה לתאריך החתונה.',[addBtn('טעינת רשימה מומלצת',loadTemplate)]):el('div',{class:'skeleton',text:'טוען…'}));
+      return;
+    }
+    const list=all.filter(t=>(ui.cat==='all'||t.cat===ui.cat)&&(ui.filter==='all'||(ui.filter==='done')===!!t.done));
+    const open=list.filter(t=>!t.done).sort(byDue);
+    const B={late:[],week:[],month:[],later:[],none:[]};
+    open.forEach(t=>{const d=validDate(t.due)?daysUntil(t.due):null;(d===null?B.none:d<0?B.late:d<=7?B.week:d<=30?B.month:B.later).push(t);});
+    const done=list.filter(t=>t.done).sort((a,b)=>(b.updAt||0)-(a.updAt||0));
+    const secs=[['באיחור',B.late,'bad'],['השבוע הקרוב',B.week],['החודש הקרוב',B.month],['בהמשך',B.later],['ללא תאריך',B.none],['הושלמו',done]].filter(s=>s[1].length);
+    fill(R.list,secs.length?secs.map(s=>el('section',{class:'group'},el('h3',{class:'group-title '+(s[2]||''),text:s[0]+' · '+s[1].length}),el('div',{class:'card list'},s[1].map(taskRow)))):el('div',{class:'card muted',text:'אין משימות שמתאימות לסינון.'}));
+  }
+};
+async function loadTemplate(){
+  const m=S.data.meta;
+  if(!m||!validDate(m.date)){toast('קבעו קודם תאריך חתונה');openMetaEditor();return;}
+  const have=new Set([...S.data.tasks.values()].map(t=>t.title));
+  const list=TEMPLATE.filter(t=>!have.has(t.t));
+  if(!list.length){toast('כל המשימות המומלצות כבר ברשימה');return;}
+  const wd=parseD(m.date),t0=today0();
+  toast('מוסיף '+list.length+' משימות…',{ms:3000});
+  let n=0;
+  for(const t of list){
+    const due=new Date(wd);due.setDate(due.getDate()-t.d);
+    const r=await createDoc('tasks',{title:t.t,cat:t.c,due:isoDate(due<t0?t0:due),done:false,note:''});
+    if(r.status!=='ok'){toast(errText(r.code));break;}
+    n++;
+  }
+  if(n)toast('נוספו '+pl(n,'משימה אחת','משימות'));
+}
+
+/* budget */
+views.budget={
+  refs:null,
+  mount(root){
+    const R={sum:el('div'),cats:el('div'),list:el('div',{class:'stack'})};
+    root.append(pageHead('תקציב',[el('button',{class:'btn',type:'button',text:'הגדרת תקציב כולל',onclick:openMetaEditor}),addBtn('סעיף חדש',()=>openEditor('budget',null))]),el('div',{class:'stack'},R.sum,R.cats,R.list));
+    this.refs=R;
+  },
+  update(){
+    const R=this.refs;if(!R)return;
+    const b=budgetStats();
+    const pct=b.total?100*b.est/b.total:0;
+    fill(R.sum,el('div',{class:'card sum'},
+      b.total?el('div',{},el('div',{class:'small muted',text:b.left>=0?'נשאר מהתקציב':'חריגה מהתקציב'}),el('div',{class:'left num'+(b.left<0?' bad':''),text:money(Math.abs(b.left))})):
+        el('div',{},el('div',{class:'small muted',text:'עלות משוערת'}),el('div',{class:'left num',text:money(b.est)})),
+      b.total?el('div',{class:'bar'+(b.left<0?' bad':'')},el('i',{style:'width:'+Math.min(100,pct)+'%'})):null,
+      el('div',{class:'stats'},
+        stat('תקציב כולל',b.total?money(b.total):'לא הוגדר'),
+        stat('עלות משוערת',money(b.est)),
+        stat('שולם עד עכשיו',money(b.paid)),
+        stat('נותר לתשלום (סגור)',money(b.due)))));
+    if(!b.items.length){
+      fill(R.cats);
+      fill(R.list,S.live.budget?emptyState('עוד אין סעיפי תקציב','הוסיפו סעיפים כמו אולם, צלם ושמלה. כל סעיף מקבל סכום מתוכנן, סכום סגור ומה ששולם.',[addBtn('הוספת סעיף',()=>openEditor('budget',null))]):el('div',{class:'skeleton',text:'טוען…'}));
+      return;
+    }
+    const by=new Map();
+    b.items.forEach(i=>{const k=i.cat||'אחר';if(!by.has(k))by.set(k,[]);by.get(k).push(i);});
+    const eff=i=>(+i.actual||0)>0?+i.actual:(+i.planned||0);
+    const cats=[...by.entries()].map(e=>({k:e[0],items:e[1].sort((x,y)=>he(x.name,y.name)),sum:e[1].reduce((s,i)=>s+eff(i),0)})).sort((x,y)=>y.sum-x.sum);
+    const mx=Math.max(1,...cats.map(c=>c.sum));
+    fill(R.cats,el('div',{class:'card'},el('h2',{class:'sec',text:'לפי קטגוריה'}),cats.map(c=>el('div',{class:'catline'},el('span',{text:c.k}),el('div',{class:'bar'},el('i',{style:'width:'+(100*c.sum/mx)+'%'})),el('span',{class:'amount',text:money(c.sum)})))));
+    fill(R.list,cats.map(c=>el('section',{class:'group'},el('h3',{class:'group-title',text:c.k}),el('div',{class:'card list'},c.items.map(budgetRow)))));
+  }
+};
+function stat(k,v){return el('div',{class:'stat'},el('span',{class:'k',text:k}),el('span',{class:'v',text:v}));}
+function budgetRow(i){
+  const a=+i.actual||0,p=+i.planned||0,pd=+i.paid||0;
+  const closed=a>0;
+  return el('div',{class:'row'},el('button',{class:'row-main',type:'button',onclick:()=>openEditor('budget',i)},
+    el('span',{class:'row-title',text:i.name}),
+    el('span',{class:'row-meta'},
+      closed?el('span',{text:'שולם '+money(pd)+' · נותר '+money(Math.max(0,a-pd))}):el('span',{text:'עוד לא נסגר'+(pd?' · שולם '+money(pd):'')})),
+    closed?el('div',{class:'bar '+(pd>=a?'good':''),style:'margin-top:6px'},el('i',{style:'width:'+Math.min(100,100*pd/a)+'%'})):null),
+    el('div',{class:'row-end'},el('div',{class:'amount',text:money(closed?a:p)}),el('div',{class:'small muted',text:closed?'סגור':'מתוכנן'})));
+}
+
+/* guests */
+views.guests={
+  refs:null,
+  mount(root){
+    const R={};const ui=S.ui.guests;
+    R.sum=el('div',{class:'gsum'});
+    R.q=el('input',{type:'text',id:'guest-q',class:'grow',placeholder:'חיפוש לפי שם, טלפון או הערה',autocomplete:'off','aria-label':'חיפוש אורחים',oninput:e=>{ui.q=e.target.value;views.guests.update();}});
+    R.q.value=ui.q;
+    R.rsvp=el('select',{'aria-label':'סינון לפי אישור הגעה',onchange:e=>{ui.rsvp=e.target.value;views.guests.update();}},el('option',{value:'all',text:'כל הסטטוסים'}),RSVP.map(o=>el('option',{value:o.v,text:o.l})));
+    R.side=el('select',{'aria-label':'סינון לפי צד',onchange:e=>{ui.side=e.target.value;views.guests.update();}});
+    R.list=el('div',{class:'card list'});
+    root.append(pageHead('אורחים',[el('button',{class:'btn',type:'button',text:'הוספת כמה אורחים',onclick:openBulkGuests}),addBtn('אורח חדש',()=>openEditor('guests',null))]),R.sum,el('div',{class:'toolbar',style:'margin-top:14px'},R.q,R.rsvp,R.side),R.list);
+    this.refs=R;
+  },
+  update(){
+    const R=this.refs,ui=S.ui.guests;if(!R)return;
+    const g=guestStats();
+    const box=(n,l)=>el('div',{class:'box'},el('b',{class:'num',text:String(n)}),el('span',{text:l}));
+    fill(R.sum,box(g.c.yes,'מגיעים'),box(g.c.maybe,'אולי'),box(g.c.pending,'ממתינים'),box(g.c.no,'לא מגיעים'));
+    fill(R.side,el('option',{value:'all',text:'כל הצדדים'}),SIDES().map(o=>el('option',{value:o.v,text:o.l})));
+    R.rsvp.value=ui.rsvp;R.side.value=ui.side;
+    const q=ui.q.trim().toLowerCase();
+    const list=g.gs.filter(x=>(ui.rsvp==='all'||(x.rsvp||'pending')===ui.rsvp)&&(ui.side==='all'||x.side===ui.side)&&(!q||[x.name,x.phone,x.note].join(' ').toLowerCase().includes(q))).sort((a,b)=>he(a.name,b.name));
+    if(!g.gs.length){
+      fill(R.list,S.live.guests?emptyState('עוד אין אורחים','אפשר להדביק רשימת שמות בבת אחת, או להוסיף אורח אחד אחד.',[addBtn('הוספת כמה אורחים',openBulkGuests),addBtn('אורח חדש',()=>openEditor('guests',null),false)]):el('div',{class:'skeleton',text:'טוען…'}));
+      return;
+    }
+    if(!list.length){fill(R.list,el('div',{class:'empty muted',text:'אין אורחים שמתאימים לסינון.'}));return;}
+    const tname=id=>{const t=S.data.tables.get(id);return t?t.name:'';};
+    fill(R.list,list.map(x=>{
+      const meta=[sideLabel(x.side),x.group,tname(x.tableId)?'ליד '+tname(x.tableId):'',x.diet&&x.diet!=='none'?(DIET.find(d=>d.v===x.diet)||{}).l:''].filter(Boolean);
+      const sel=el('select',{class:'pillsel '+(x.rsvp||'pending'),'aria-label':'אישור הגעה של '+x.name,onchange:e=>quickUpdate('guests',x.id,{rsvp:e.target.value})},
+        RSVP.map(o=>el('option',{value:o.v,text:o.l,selected:o.v===(x.rsvp||'pending')})));
+      return el('div',{class:'row'},
+        el('button',{class:'row-main',type:'button',onclick:()=>openEditor('guests',x)},
+          el('span',{class:'row-title'},x.name,ppl(x)>1?el('span',{class:'muted',text:' · '+ppl(x)+' אנשים'}):null),
+          el('span',{class:'row-meta'},meta.map(t=>el('span',{text:t})))),
+        sel);
+    }));
+  }
+};
+function openBulkGuests(){
+  const ta=el('textarea',{id:'bulk-names',rows:8,placeholder:'שם בכל שורה.\nאפשר להוסיף פסיק ומספר אנשים, למשל:\nמשפחת כהן, 4'});
+  const side=el('select',{id:'bulk-side'},SIDES().map(o=>el('option',{value:o.v,text:o.l})));
+  const grp=el('select',{id:'bulk-group'},GROUPS.map(o=>el('option',{value:o.v,text:o.l})));
+  const btn=el('button',{class:'btn primary',type:'submit',text:'הוספה'});
+  const err=el('div',{class:'form-error',hidden:true});
+  let m;
+  const form=el('form',{novalidate:true,onsubmit:async e=>{
+    e.preventDefault();
+    const rows=ta.value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,200).map(s=>{
+      const p=s.split(/[,،]/);let c=1;
+      if(p.length>1&&/^\d{1,3}$/.test(p[p.length-1].trim())){c=Math.max(1,+p.pop().trim());}
+      return {name:p.join(',').trim(),count:c};
+    }).filter(r=>r.name);
+    if(!rows.length){err.textContent='כתבו לפחות שם אחד';err.hidden=false;return;}
+    btn.disabled=true;let n=0;
+    for(const r of rows){
+      btn.textContent='מוסיף '+(n+1)+' מתוך '+rows.length+'…';
+      const x=await createDoc('guests',Object.assign(SCHEMA.guests.defaults(),{name:r.name,count:r.count,side:side.value,group:grp.value}));
+      if(x.status!=='ok'){toast(errText(x.code));break;}
+      n++;
+    }
+    if(n)toast('נוספו '+pl(n,'אורח אחד','אורחים'));
+    if(n===rows.length)m.close();else{btn.disabled=false;btn.textContent='הוספה';}
+  }},
+    el('div',{class:'field'},el('label',{for:'bulk-names',text:'רשימת שמות'}),ta,el('div',{class:'help',text:'עד 200 שורות בכל פעם.'})),
+    el('div',{class:'field'},el('label',{for:'bulk-side',text:'מוזמנים של'}),side),
+    el('div',{class:'field'},el('label',{for:'bulk-group',text:'קבוצה'}),grp),
+    err,el('div',{class:'actions'},btn,el('button',{class:'btn',type:'button',text:'ביטול',onclick:()=>m.close()})));
+  m=openModal({title:'הוספת כמה אורחים',content:form});
+}
+
+/* vendors */
+views.vendors={
+  refs:null,
+  mount(root){
+    const R={sum:el('div',{class:'small muted',style:'margin-bottom:12px'}),list:el('div',{class:'stack'})};
+    root.append(pageHead('ספקים',[addBtn('ספק חדש',()=>openEditor('vendors',null))]),R.sum,R.list);
+    this.refs=R;
+  },
+  update(){
+    const R=this.refs;if(!R)return;
+    const vs=[...S.data.vendors.values()];
+    if(!vs.length){R.sum.textContent='';fill(R.list,S.live.vendors?emptyState('עוד אין ספקים','רשמו כאן אולם, צלם, DJ ושאר הספקים עם מחיר, טלפון וסטטוס.',[addBtn('הוספת ספק',()=>openEditor('vendors',null))]):el('div',{class:'skeleton',text:'טוען…'}));return;}
+    const closed=vs.filter(v=>v.status==='closed'||v.status==='paid').length;
+    R.sum.textContent=closed+' מתוך '+vs.length+' ספקים נסגרו';
+    const order={inquiry:0,meeting:1,closed:2,paid:3};
+    vs.sort((a,b)=>(order[a.status]||0)-(order[b.status]||0)||he(a.type,b.type)||he(a.name,b.name));
+    fill(R.list,el('div',{class:'card list'},vs.map(v=>{
+      const sel=el('select',{class:'pillsel '+(v.status||'inquiry'),'aria-label':'סטטוס של '+v.name,onchange:e=>quickUpdate('vendors',v.id,{status:e.target.value})},
+        VSTAT.map(o=>el('option',{value:o.v,text:o.l,selected:o.v===(v.status||'inquiry')})));
+      const ph=(v.phone||'').replace(/[^\d+]/g,'');
+      return el('div',{class:'row',style:'align-items:flex-start'},
+        el('div',{class:'row-main'},
+          el('button',{class:'row-main',type:'button',style:'padding:0',onclick:()=>openEditor('vendors',v)},
+            el('span',{class:'row-title',text:v.name}),
+            el('span',{class:'row-meta'},el('span',{text:v.type||''}),(+v.price)?el('span',{class:'num',text:money(v.price)}):null)),
+          el('div',{class:'row-meta',style:'margin-top:4px'},
+            ph?el('a',{href:'tel:'+ph,dir:'ltr',text:v.phone}):null,
+            typeof v.link==='string'&&v.link.startsWith('https://')?el('a',{href:v.link,target:'_blank',rel:'noopener noreferrer',text:'אתר'}):null,
+            v.note?el('span',{text:v.note}):null)),
+        sel);
+    })));
+  }
+};
+
+/* seating */
+function gchip(g,fn){
+  return el('button',{class:'gchip '+(g.rsvp||'pending'),type:'button',onclick:fn,title:RSVP_L[g.rsvp]||''},g.name,ppl(g)>1?el('small',{text:'×'+ppl(g)}):null);
+}
+views.seating={
+  refs:null,
+  mount(root){
+    const R={sum:el('div',{class:'small muted',style:'margin-bottom:12px'}),un:el('div'),tables:el('div')};
+    root.append(pageHead('הושבה',[el('button',{class:'btn',type:'button',text:'כמה שולחנות בבת אחת',onclick:openBulkTables}),addBtn('שולחן חדש',()=>openEditor('tables',null,{name:'שולחן '+(S.data.tables.size+1)}))]),R.sum,el('div',{class:'stack'},R.un,R.tables));
+    this.refs=R;
+  },
+  update(){
+    const R=this.refs;if(!R)return;
+    const d=seatData();
+    R.sum.textContent=d.total?('הושבו '+d.seated+' מתוך '+d.total+' אורחים שלא ביטלו הגעה'):'';
+    if(!d.tables.length){
+      fill(R.un);
+      fill(R.tables,S.live.tables?emptyState('עוד אין שולחנות','הוסיפו שולחנות ואז שבצו אליהם אורחים בלחיצה.',[addBtn('כמה שולחנות בבת אחת',openBulkTables),addBtn('שולחן חדש',()=>openEditor('tables',null,{name:'שולחן 1'}),false)]):el('div',{class:'skeleton',text:'טוען…'}));
+      return;
+    }
+    fill(R.un,d.un.length?el('div',{class:'card'},el('h2',{class:'sec',text:'ללא שולחן · '+d.sum(d.un)+' אנשים'}),el('div',{class:'chips'},d.un.map(g=>gchip(g,()=>openAssign(g))))):el('div',{class:'alert good'},el('b',{text:d.total?'כל האורחים משובצים.':'עוד אין אורחים לשיבוץ. הוסיפו אותם בלשונית אורחים.'})));
+    fill(R.tables,el('div',{class:'tables'},d.tables.map(t=>{
+      const used=d.used(t),cap=+t.capacity||0,over=used>cap;
+      return el('div',{class:'card tcard'},
+        el('div',{class:'thead'},el('h3',{text:t.name}),el('span',{class:'pill '+(over?'bad':used===cap&&cap?'good':''),text:used+' / '+cap})),
+        el('div',{class:'bar '+(over?'bad':'')},el('i',{style:'width:'+(cap?Math.min(100,100*used/cap):0)+'%'})),
+        el('div',{class:'chips'},d.by.get(t.id).length?d.by.get(t.id).map(g=>gchip(g,()=>openAssign(g))):el('span',{class:'muted small',text:'שולחן ריק'})),
+        el('div',{class:'actions',style:'margin:0'},
+          el('button',{class:'btn sm',type:'button',text:'הוספת אורחים',onclick:()=>openPicker(t)}),
+          el('button',{class:'btn sm quiet',type:'button',text:'עריכה',onclick:()=>openEditor('tables',t)})));
+    })));
+  }
+};
+function openAssign(g){
+  const d=seatData();
+  const body=el('div',{});
+  const done=async tid=>{m.close();await quickUpdate('guests',g.id,{tableId:tid});};
+  d.tables.forEach(t=>{
+    const free=(+t.capacity||0)-d.used(t)+(g.tableId===t.id?ppl(g):0);
+    const enough=free>=ppl(g);
+    body.append(el('button',{class:'pick'+(enough?'':' over'),type:'button',onclick:()=>done(t.id),'aria-current':g.tableId===t.id?'true':null},
+      el('span',{text:t.name+(g.tableId===t.id?' (נוכחי)':'')}),
+      el('span',{class:'small',text:enough?'פנוי: '+free:'חסרים '+(ppl(g)-free)+' מקומות'})));
+  });
+  if(g.tableId)body.append(el('button',{class:'pick',type:'button',onclick:()=>done(''),text:'להוציא מהשולחן'}));
+  body.append(el('div',{class:'actions'},el('button',{class:'btn quiet',type:'button',text:'עריכת פרטי האורח',onclick:()=>{m.close();openEditor('guests',g);}})));
+  const m=openModal({title:'איפה '+g.name+' יושבים?',content:body});
+}
+function openPicker(t){
+  const d=seatData();
+  const picked=new Set();
+  const cap=+t.capacity||0;
+  const info=el('div',{class:'small muted',style:'margin-bottom:8px'});
+  const btn=el('button',{class:'btn primary',type:'button',text:'הוספה',disabled:true});
+  const q=el('input',{type:'text',placeholder:'חיפוש',autocomplete:'off','aria-label':'חיפוש אורחים'});
+  const list=el('div',{});
+  const refresh=()=>{
+    const add=d.un.filter(g=>picked.has(g.id)).reduce((s,g)=>s+ppl(g),0);
+    const total=d.used(t)+add;
+    info.textContent=t.name+': '+total+' מתוך '+cap+' מקומות'+(total>cap?' (חריגה)':'');
+    btn.disabled=!picked.size;btn.textContent=picked.size?'הוספת '+pl(picked.size,'אורח אחד','אורחים'):'הוספה';
+  };
+  const draw=()=>{
+    const s=q.value.trim().toLowerCase();
+    const rows=d.un.filter(g=>!s||g.name.toLowerCase().includes(s));
+    fill(list,rows.length?rows.map(g=>{
+      const id='pk-'+g.id;
+      return el('div',{class:'pickrow'},el('input',{type:'checkbox',class:'check',id:id,checked:picked.has(g.id),onchange:e=>{if(e.target.checked)picked.add(g.id);else picked.delete(g.id);refresh();}}),el('label',{for:id,text:g.name+(ppl(g)>1?' · '+ppl(g)+' אנשים':'')+(g.rsvp!=='yes'?' ('+RSVP_L[g.rsvp||'pending']+')':'')}));
+    }):el('div',{class:'muted',text:'אין אורחים בלי שולחן.'}));
+  };
+  q.addEventListener('input',draw);
+  btn.addEventListener('click',async()=>{
+    btn.disabled=true;
+    for(const id of [...picked])await quickUpdate('guests',id,{tableId:t.id});
+    m.close();
+  });
+  draw();refresh();
+  const m=openModal({title:'אורחים ל'+t.name,content:el('div',{},info,q,list,el('div',{class:'actions'},btn,el('button',{class:'btn',type:'button',text:'ביטול',onclick:()=>m.close()})))});
+}
+function openBulkTables(){
+  const n=el('input',{type:'number',id:'bt-n',min:'1',max:'60',inputmode:'numeric',value:'10'});
+  const c=el('input',{type:'number',id:'bt-c',min:'1',max:'30',inputmode:'numeric',value:'10'});
+  const btn=el('button',{class:'btn primary',type:'submit',text:'יצירה'});
+  let m;
+  const form=el('form',{novalidate:true,onsubmit:async e=>{
+    e.preventDefault();
+    const cnt=Math.max(1,Math.min(60,Math.round(+n.value||0))),cap=Math.max(1,Math.min(30,Math.round(+c.value||10)));
+    btn.disabled=true;let made=0;
+    const start=S.data.tables.size;
+    for(let i=1;i<=cnt;i++){
+      btn.textContent='יוצר '+i+' מתוך '+cnt+'…';
+      const r=await createDoc('tables',{name:'שולחן '+(start+i),capacity:cap,note:''});
+      if(r.status!=='ok'){toast(errText(r.code));break;}
+      made++;
+    }
+    if(made)toast('נוצרו '+pl(made,'שולחן אחד','שולחנות'));
+    m.close();
+  }},
+    el('div',{class:'field'},el('label',{for:'bt-n',text:'כמה שולחנות'}),n),
+    el('div',{class:'field'},el('label',{for:'bt-c',text:'כמה מקומות בכל שולחן'}),c),
+    el('div',{class:'actions'},btn,el('button',{class:'btn',type:'button',text:'ביטול',onclick:()=>m.close()})));
+  m=openModal({title:'יצירת שולחנות',content:form});
+}
+
+/* ---------- photos (stored privately in Firestore as small JPEGs: meta/photo-main, meta/photo-1..6) ---------- */
+const urlCache=new Map();
+function safeImg(p){return !!p&&typeof p.data==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p.data);}
+function photoUrl(p){
+  const c=urlCache.get(p.id);
+  if(c&&c.rev===p.rev)return c.url;
+  if(c)try{URL.revokeObjectURL(c.url);}catch(e){}
+  const bin=atob(p.data.split(',')[1]);
+  const u8=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+  const url=URL.createObjectURL(new Blob([u8],{type:'image/jpeg'}));
+  urlCache.set(p.id,{rev:p.rev,url:url});
+  return url;
+}
+function pickFile(cb){
+  const i=document.createElement('input');
+  i.type='file';i.accept='image/*';i.style.display='none';
+  i.addEventListener('change',()=>{if(i.files&&i.files[0])cb(i.files[0]);i.remove();});
+  document.body.append(i);i.click();
+}
+async function fileToJpeg(file,maxDim,maxChars){
+  let bmp;
+  try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'});}
+  catch(e){
+    bmp=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=URL.createObjectURL(file);});
+  }
+  const bw=bmp.width||bmp.naturalWidth,bh=bmp.height||bmp.naturalHeight;
+  const sc=Math.min(1,maxDim/Math.max(bw,bh));
+  const w=Math.max(1,Math.round(bw*sc)),h=Math.max(1,Math.round(bh*sc));
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  c.getContext('2d').drawImage(bmp,0,0,w,h);
+  let q=0.82,out='';
+  for(let i=0;i<7;i++){out=c.toDataURL('image/jpeg',q);if(out.length<=maxChars)break;q-=0.1;}
+  if(out.length>maxChars)throw new Error('too-big');
+  return {data:out,w:w,h:h};
+}
+function savePhoto(id,img,base,force){
+  const ref=refOf('meta',id);
+  return run(()=>S.db.transact(async t=>{
+    const snap=await t.get(ref);
+    const cur=snap.exists?snap.data():null;
+    const has=cur&&cur.rev!=null;
+    if(!force&&has&&(!base||cur.rev!==base.rev))return {status:'changed',theirs:Object.assign({id:id},cur)};
+    t.set(ref,Object.assign({data:img.data,w:img.w,h:img.h},stamp(),{rev:(has?cur.rev:0)+1}));
+    return {status:'ok'};
+  }));
+}
+async function commitPhoto(id,img,base){
+  let r=await savePhoto(id,img,base,false);
+  if(r.status==='changed'){
+    const yes=await askConfirm({title:'התמונה הוחלפה',text:'התמונה הזאת עודכנה על ידי '+(r.theirs.upd||'מישהו')+' בזמן שעבדתם עליה. להחליף אותה בכל זאת?',yes:'החלפה'});
+    if(!yes)return false;
+    r=await savePhoto(id,img,base,true);
+  }
+  if(r.status==='ok'){toast('התמונה נשמרה');return true;}
+  toast(errText(r.code));return false;
+}
+async function processAndSave(id,file,base){
+  toast('מעבד את התמונה…',{ms:2500});
+  let img;
+  try{img=await fileToJpeg(file,id==='photo-main'?1400:1000,700000);}
+  catch(e){toast('לא הצלחתי לעבד את התמונה. נסו תמונה אחרת.');return;}
+  await commitPhoto(id,img,base);
+}
+function addPhoto(id){pickFile(f=>processAndSave(id,f,null));}
+function openPhoto(id){
+  const p=S.data.photos.get(id);
+  if(!p||!safeImg(p))return;
+  let m;
+  const body=el('div',{},
+    el('img',{src:photoUrl(p),alt:'',style:'width:100%;max-height:60vh;object-fit:contain;border-radius:12px;background:var(--surface-2)'}),
+    el('div',{class:'actions'},
+      el('button',{class:'btn primary',type:'button',text:'החלפת תמונה',onclick:()=>{pickFile(f=>{m.close();processAndSave(id,f,p);});}}),
+      id!=='photo-main'?el('button',{class:'btn',type:'button',text:'הפיכה לתמונה הראשית',onclick:()=>{m.close();commitPhoto('photo-main',{data:p.data,w:p.w,h:p.h},S.data.photos.get('photo-main')||null);}}):null,
+      el('button',{class:'btn quiet bad push',type:'button',text:'מחיקה',onclick:()=>{m.close();removePhoto(id,p);}})));
+  m=openModal({title:id==='photo-main'?'התמונה הראשית':'תמונה',content:body});
+}
+async function removePhoto(id,p){
+  const yes=await askConfirm({title:'למחוק את התמונה?',text:'אפשר יהיה לבטל מיד אחרי המחיקה.',yes:'מחיקה',danger:true});
+  if(!yes)return;
+  const ref=refOf('meta',id);
+  const r=await run(()=>S.db.transact(async t=>{
+    const snap=await t.get(ref);
+    const cur=snap.exists?snap.data():null;
+    if(!cur||cur.rev==null)return {status:'ok',old:null};
+    if(cur.rev!==p.rev)return {status:'changed',theirs:cur};
+    t.delete(ref);
+    return {status:'ok',old:cur};
+  }));
+  if(r.status==='changed'){toast('התמונה הוחלפה בינתיים על ידי '+(r.theirs.upd||'מישהו')+'. לא נמחקה.');return;}
+  if(r.status!=='ok'){toast(errText(r.code));return;}
+  if(!r.old)return;
+  toast('התמונה נמחקה',{action:{label:'ביטול',fn:()=>{run(async()=>{await ref.set(Object.assign({},r.old,stamp(),{rev:r.old.rev+1}));return {status:'ok'};}).then(x=>{if(x.status!=='ok')toast(errText(x.code));});}},ms:7000});
+}
+function photoSection(){
+  const row=el('div',{class:'gallery'});
+  let free=null;
+  for(let i=1;i<=6;i++){
+    const id='photo-'+i,p=S.data.photos.get(id);
+    if(p&&safeImg(p))row.append(el('button',{class:'gthumb',type:'button','aria-label':'פתיחת תמונה',onclick:()=>openPhoto(id)},el('img',{src:photoUrl(p),alt:'',loading:'lazy'})));
+    else if(!free)free=id;
+  }
+  if(free)row.append(el('button',{class:'gthumb add',type:'button',onclick:()=>addPhoto(free)},el('span',{class:'plus',text:'+'}),el('small',{text:'הוספת תמונה'})));
+  return el('section',{},el('h2',{class:'sec',text:'התמונות שלנו'}),row);
+}
+
+/* ---------- first run & meta ---------- */
+function openMetaEditor(){
+  const m=S.data.meta;
+  if(m)openEditor('meta',Object.assign({id:'wedding'},m));
+  else openSetup();
+}
+function openSetup(){
+  const sc=SCHEMA.meta;
+  const inputs={};
+  const form=el('form',{novalidate:true});
+  const you=el('input',{id:'f-you',type:'text',autocomplete:'off',placeholder:'למשל: נועה'});
+  you.value=ME;
+  form.append(el('p',{class:'lead',text:'כמה פרטים כדי להתחיל. אפשר לשנות הכול אחר כך.'}));
+  if(!ME)form.append(el('div',{class:'field'},el('label',{for:'f-you',text:'איך לקרוא לך?'}),you,el('div',{class:'help',text:'השם יוצג למי שרואה שינויים שעשית, למשל כשיש התנגשות בין שני מכשירים.'})));
+  sc.fields.forEach(def=>{const f=buildField(def,sc.defaults()[def.k]);inputs[def.k]=f.input;form.append(f.wrap);});
+  const tpl=el('input',{id:'f-tpl',type:'checkbox',class:'check',checked:true});
+  form.append(el('div',{class:'field inline'},tpl,el('label',{for:'f-tpl',text:'לטעון רשימת משימות מומלצת לפי תאריך החתונה'})));
+  const err=el('div',{class:'form-error',hidden:true,role:'alert'});
+  const btn=el('button',{class:'btn primary',type:'submit',text:'התחלה'});
+  form.append(err,el('div',{class:'actions'},btn,el('button',{class:'btn',type:'button',text:'אחר כך',onclick:()=>m.close()})));
+  let m;
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();
+    const nm=ME||you.value.trim();
+    if(!nm){err.textContent='צריך למלא: איך לקרוא לך';err.hidden=false;you.focus();return;}
+    ME=nm;ls.set('wed-name',nm);
+    const vals={};sc.fields.forEach(d=>{vals[d.k]=readField(d,inputs[d.k]);});
+    btn.disabled=true;btn.textContent='שומר…';
+    const r=await createMeta(vals);
+    if(r.status==='ok'||r.status==='exists'){
+      m.close();
+      if(r.status==='exists')toast('הפרטים כבר נשמרו ממכשיר אחר');
+      else if(tpl.checked&&validDate(vals.date)){S.data.meta=Object.assign({},vals);await loadTemplate();}
+    }else{toast(errText(r.code));btn.disabled=false;btn.textContent='התחלה';}
+  });
+  m=openModal({title:'ברוכים הבאים',content:form});
+}
+function openNameModal(){
+  const inp=el('input',{id:'f-you2',type:'text',autocomplete:'off',placeholder:'למשל: אורי'});
+  let m;
+  const form=el('form',{novalidate:true,onsubmit:e=>{e.preventDefault();const v=inp.value.trim();if(!v)return;ME=v;ls.set('wed-name',v);m.close();}},
+    el('p',{class:'lead',text:'השם יוצג למי שרואה שינויים שעשית, למשל כשיש התנגשות בין שני מכשירים.'}),
+    el('div',{class:'field'},el('label',{for:'f-you2',text:'איך לקרוא לך?'}),inp),
+    el('div',{class:'actions'},el('button',{class:'btn primary',type:'submit',text:'שמירה'}),el('button',{class:'btn',type:'button',text:'אחר כך',onclick:()=>m.close()})));
+  m=openModal({title:'מי אתם?',content:form});
+}
+
+/* ---------- shell ---------- */
+let rafId=0;
+function scheduleRender(){if(rafId)return;rafId=requestAnimationFrame(()=>{rafId=0;render();});}
+function buildNav(){
+  const nav=document.getElementById('nav');
+  TABS.forEach(t=>{
+    const b=el('button',{type:'button','data-id':t.id,onclick:()=>{location.hash=t.id;}},svg(t.icon),el('span',{text:t.label}));
+    nav.append(b);
+  });
+}
+function renderChrome(){
+  document.querySelectorAll('#nav button').forEach(b=>{
+    if(b.dataset.id===S.view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
+  });
+  const tb=document.querySelector('#nav button[data-id="tasks"]');
+  if(tb){
+    const n=taskStats().overdue.length;
+    const old=tb.querySelector('.badge');
+    if(n){if(old)old.textContent=String(n);else tb.append(el('span',{class:'badge',text:String(n),'aria-label':n+' באיחור'}));}
+    else if(old)old.remove();
+  }
+  const m=S.data.meta;
+  const nm=[nameA(),nameB()].filter(Boolean).join(' ו');
+  document.getElementById('brand').textContent=nm||'ניהול החתונה';
+  const allLive=['tasks','budget','guests','vendors','tables','meta'].every(k=>S.live[k]);
+  const sy=document.getElementById('sync');
+  let cls='sync',txt;
+  if(S.inflight>0){cls+=' busy';txt='שומר…';}
+  else if(allLive){cls+=' live';txt='מסונכרן';}
+  else if(S.slow){cls+=' slow';txt='אין חיבור. ייתכן שהנתונים לא עדכניים.';}
+  else txt='מתחבר…';
+  sy.className=cls;sy.querySelector('span').textContent=txt;
+  sy.hidden=!!S.gate&&!S.user;
+  const so=document.getElementById('signout');
+  so.hidden=!S.user;so.title=S.user&&S.user.email?S.user.email:'';
+  void m;
+}
+let gsiReady=false;
+function onGsi(resp){
+  FB.signInWithIdToken(resp.credential).then(c=>{if(c)toast('הכניסה לא הצליחה ('+c+')',{ms:8000});});
+}
+function loadGsi(){
+  if(!GOOGLE_CLIENT_ID||!FB.ok)return;
+  const sc=document.createElement('script');
+  sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.defer=true;
+  sc.onload=()=>{
+    try{
+      window.google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:onGsi,ux_mode:'popup',auto_select:false});
+      gsiReady=true;mountGsi();
+    }catch(e){}
+  };
+  document.head.append(sc);
+}
+function mountGsi(){
+  const box=document.getElementById('gbtn');
+  if(!box||!gsiReady||box.dataset.done)return;
+  box.dataset.done='1';
+  try{window.google.accounts.id.renderButton(box,{theme:'outline',size:'large',type:'standard',shape:'pill',text:'signin_with',locale:'he',width:280});}catch(e){}
+}
+function gateCard(){
+  const g=S.gate;
+  if(g.type==='loading')return el('div',{class:'card skeleton',text:'טוען…'});
+  if(g.type==='signin')return el('div',{class:'card empty gate'},
+    el('h1',{class:'gate-title',text:'ניהול החתונה'}),
+    el('p',{class:'muted',text:'כניסה עם חשבון Google שהוזמן. הנתונים פרטיים ומסתנכרנים בין המכשירים.'}),
+    GOOGLE_CLIENT_ID?el('div',{id:'gbtn',class:'gbtn'}):null,
+    el('button',{class:'btn '+(GOOGLE_CLIENT_ID?'quiet':'primary'),type:'button',text:GOOGLE_CLIENT_ID?'הכפתור לא עובד? כניסה בשיטה אחרת':'כניסה עם Google',onclick:()=>{FB.signIn().then(c=>{if(c)toast('הכניסה לא הצליחה ('+c+')',{ms:8000});});}}));
+  if(g.type==='denied')return el('div',{class:'card empty gate'},
+    el('h3',{text:'אין הרשאת גישה'}),
+    el('p',{class:'muted',text:'החשבון '+((S.user&&S.user.email)||'')+' לא מורשה לראות את הנתונים. נסו להתחבר עם החשבון שהוזמן.'}),
+    el('button',{class:'btn primary',type:'button',text:'החלפת חשבון',onclick:()=>FB.signOut()}));
+  return el('div',{class:'card empty gate'},el('h3',{text:'משהו השתבש'}),el('p',{class:'muted',text:g.text||'לא הצלחנו להתחבר לשרת. נסו לרענן את הדף.'}));
+}
+function render(){
+  renderChrome();
+  const root=document.getElementById('view');
+  document.body.classList.toggle('gated',!!S.gate);
+  if(S.gate){
+    if(S.gateKey!==S.gate.type){fill(root,gateCard());S.gateKey=S.gate.type;}
+    if(S.gate.type==='signin')mountGsi();
+    S.mounted=null;return;
+  }
+  S.gateKey=null;
+  const v=views[S.view]||views.home;
+  if(S.mounted!==S.view){fill(root);v.mount(root);S.mounted=S.view;window.scrollTo(0,0);}
+  v.update(root);
+}
+function route(){
+  const h=location.hash.replace('#','');
+  S.view=views[h]?h:'home';
+  scheduleRender();
+}
+window.addEventListener('hashchange',route);
+
+/* ---------- data wiring ---------- */
+function onData(key){
+  scheduleRender();
+  checkStale(key);
+  if(S.live.meta&&!S.firstRun){
+    S.firstRun=true;
+    if(!S.data.meta)openSetup();
+    else if(!ME)openNameModal();
+  }
+}
+const unsubs=[];
+function onListenErr(err){
+  if(err&&err.code==='permission-denied')S.gate={type:'denied'};
+  else S.slow=true;
+  S.err=err;scheduleRender();
+}
+function listen(coll){
+  return S.db.collection(coll).onSnapshot(snap=>{
+    const m=new Map();
+    snap.docs.forEach(d=>{const x=d.data();if(x&&x.rev!=null)m.set(d.id,Object.assign({id:d.id},x));});
+    S.data[coll]=m;
+    if(!snap.metadata.fromCache)S.live[coll]=true;
+    onData(coll);
+  },onListenErr);
+}
+function listenMeta(){
+  return S.db.collection('meta').onSnapshot(snap=>{
+    let wed=null;const ph=new Map();
+    snap.docs.forEach(d=>{
+      const x=d.data();if(!x||x.rev==null)return;
+      if(d.id==='wedding')wed=Object.assign({id:'wedding'},x);
+      else if(/^photo-/.test(d.id))ph.set(d.id,Object.assign({id:d.id},x));
+    });
+    S.data.meta=wed;S.data.photos=ph;
+    if(!snap.metadata.fromCache)S.live.meta=true;
+    onData('meta');
+  },onListenErr);
+}
+function stopListening(){unsubs.splice(0).forEach(u=>{try{u();}catch(e){}});}
+function resetData(){
+  COLLS.forEach(c=>{S.data[c]=new Map();});
+  S.data.meta=null;S.data.photos=new Map();S.live={};S.slow=false;S.firstRun=false;S.editing=null;
+  if(S.timer){clearTimeout(S.timer);S.timer=0;}
+}
+function startFor(user){
+  S.user=user;
+  ME=(user.displayName||'').trim().split(/\s+/)[0]||ls.get('wed-name')||'';
+  S.gate=null;S.db=FB.db;
+  COLLS.forEach(c=>unsubs.push(listen(c)));
+  unsubs.push(listenMeta());
+  S.timer=setTimeout(()=>{if(!['tasks','budget','guests','vendors','tables','meta'].every(k=>S.live[k])){S.slow=true;scheduleRender();}},10000);
+  scheduleRender();
+}
+function boot(){
+  buildNav();route();
+  S.gate={type:'loading'};render();
+  if(!FB.ok){S.gate={type:'error',text:'לא הצלחנו לטעון את Firebase. בדקו חיבור לאינטרנט ורענו.'};render();return;}
+  document.getElementById('signout').addEventListener('click',()=>FB.signOut());
+  loadGsi();
+  FB.onUser(user=>{
+    stopListening();resetData();
+    modalStack.slice().forEach(m=>m.close());
+    if(!user){S.user=null;S.gate={type:'signin'};scheduleRender();return;}
+    startFor(user);
+  });
+}
+boot();
+})();
+</script>
+</body>
+</html>
