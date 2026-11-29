@@ -314,6 +314,12 @@ body.gated .main{padding-bottom:48px}
   #print .empty{color:#7a8a8d;font-style:italic}
 }
 .editnav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
+.stage-tag{display:inline-block;padding:2px 10px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:700}
+.stage-tip{padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);font-size:14px}
+.stage-tip b{color:var(--accent)}
+.chipbtn{padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--surface-2);font-size:14px;cursor:pointer}
+.chipbtn[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
 </style>
 </head>
 <body>
@@ -330,7 +336,7 @@ body.gated .main{padding-bottom:48px}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithPopup,signInWithRedirect,signInWithCredential,getRedirectResult,GoogleAuthProvider,signOut,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {initializeFirestore,getFirestore,persistentLocalCache,persistentMultipleTabManager,doc as fDoc,collection as fCol,getDoc,setDoc,updateDoc,deleteDoc,onSnapshot,runTransaction} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {initializeFirestore,getFirestore,persistentLocalCache,persistentMultipleTabManager,doc as fDoc,collection as fCol,getDoc,setDoc,updateDoc,deleteDoc,onSnapshot,runTransaction,query,where} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 /* ---------- Firebase glue: exposes the small db interface the app uses ---------- */
 const firebaseConfig={
@@ -353,6 +359,7 @@ function makeDb(fdb){
     doc:path=>wrapRef(fDoc(fdb,path)),
     collection:path=>({path:path,
       doc:id=>wrapRef(id?fDoc(fdb,path,id):fDoc(fCol(fdb,path))),
+      where:(f,v)=>({onSnapshot:(next,err)=>onSnapshot(query(fCol(fdb,path),where(f,'==',v)),{includeMetadataChanges:true},q=>next({docs:q.docs.map(wrapSnap),metadata:q.metadata}),err)}),
       onSnapshot:(next,err)=>onSnapshot(fCol(fdb,path),{includeMetadataChanges:true},q=>next({docs:q.docs.map(wrapSnap),metadata:q.metadata}),err)}),
     transact:fn=>runTransaction(fdb,tx=>fn({
       get:async r=>wrapSnap(await tx.get(r._ref)),
@@ -586,6 +593,7 @@ const COLLS=['tasks','budget','guests','vendors','tables'];
 const S={
   view:'home',mounted:null,db:null,
   data:{tasks:new Map(),budget:new Map(),guests:new Map(),vendors:new Map(),tables:new Map(),meta:null,photos:new Map()},
+  notes:{out:new Map(),inn:new Map(),err:''},
   live:{},slow:false,inflight:0,firstRun:false,editing:null,
   ui:{tasks:{filter:'open',cat:'all'},guests:{q:'',rsvp:'all',side:'all',group:'all'}}
 };
@@ -981,6 +989,297 @@ function emptyState(title,text,btns){return el('div',{class:'card empty'},el('h3
 function addBtn(label,fn,primary){return el('button',{class:'btn'+(primary===false?'':' primary'),type:'button',text:label,onclick:fn});}
 
 /* home */
+
+/* ---------- emotional stages (general guidance, not a clinical tool) ---------- */
+const STAGES=[
+ {id:'start',title:'תחילת הדרך',when:'יותר מ־8 חודשים לפני החתונה',min:241,max:99999,
+  expect:'בשלב הזה צפויות התרגשות ותחושת התחלה, ולצידן מתחים סביב שתי שאלות: כמה אורחים מזמינים וכמה כסף מוציאים. לעיתים מתווספות ציפיות של ההורים לגבי שמות ברשימה.',
+  tip:'לקבוע תקציב ומספר מוזמנים לפני שסוגרים ספקים. לחלק את הרשימה למי שחייבים ומי שיהיה נחמד, ולהסכים מראש עם ההורים כמה השפעה יש למי שמשתתף במימון.'},
+ {id:'vendors',title:'סגירת ספקים',when:'4–8 חודשים לפני',min:121,max:240,
+  expect:'בשלב הזה צפוי עומס של החלטות והשוואות, ולחץ זמן, כי חלק מהספקים תלויים זה בזה. אם אחד מכם עושה את רוב העבודה, זה מקור נפוץ למתח ולתחושת חוסר הוגנות.',
+  tip:'לחלק את המשימות במפורש ולא להשאיר אותן למי שמארגן יותר. לבחור שלושה דברים שחשובים לשניכם באמת, ולקבוע ערב אחד בשבוע בלי לדבר על החתונה.'},
+ {id:'mid',title:'ההכנות בעיצומן',when:'1–4 חודשים לפני',min:31,max:120,
+  expect:'בשלב הזה צפויים עייפות, חוסר סבלנות ולעיתים קושי בשינה. אישורי הגעה ורשימה סופית עלולים להחזיר ויכוחים עם המשפחה.',
+  tip:'לסגור את הרשימה ולא לפתוח אותה מחדש בכל פעם שמישהו מבקש. לבדוק יחד אם חלוקת המשימות עדיין הוגנת, ולהתייחס לריב קטן כאל סימן ללחץ ולא כאל עניין עקרוני.'},
+ {id:'final',title:'הישורת האחרונה',when:'1–4 שבועות לפני',min:7,max:30,
+  expect:'בשלב הזה צפויות עצבנות ודברים קטנים שנראים פתאום גדולים. נפוץ גם לחוש חששות או ספקות, אפילו אצל זוגות שבטוחים זה בזה. לרוב הם חולפים, אבל לא כדאי להתעלם מהם.',
+  tip:'לא לקבל החלטות גדולות כשכועסים. לדבר על חששות בקול ולהקפיד על שינה. אם ספקות נמשכים, כדאי לדבר עם אדם קרוב או עם יועץ.'},
+ {id:'week',title:'השבוע האחרון',when:'שבוע לפני',min:1,max:6,
+  expect:'בשלב הזה צפויות התרגשות ועייפות, וכל פרט נראה דחוף. אפשר להרגיש גם עומס רגשי.',
+  tip:'למנות אדם אחד שמטפל בבעיות ביום האירוע, ולהפסיק לשנות החלטות. לאכול, לישון, ולהשאיר זמן שקט רק לשניכם.'},
+ {id:'day',title:'יום החתונה',when:'היום הגדול',min:0,max:0,
+  expect:'בשלב הזה צפויים התרגשות ועייפות. סביר שמשהו קטן לא ילך לפי התכנון, וזה בסדר.',
+  tip:'לאכול משהו בבוקר, לנשום, ולזכור שהאורחים באו בשבילכם ולא בודקים כל פרט.'},
+ {id:'after',title:'אחרי החתונה',when:'אחרי האירוע',min:-99999,max:-1,
+  expect:'בשלב הזה נפוצה צניחה אחרי השיא: ריקנות, עצב או אכזבה, ולעיתים גם ההורים מרגישים כך. זה לא אומר שהחתונה לא הצליחה.',
+  tip:'לתכנן משהו משותף לתקופה שאחרי, ולתת לעצמכם זמן. אם התחושה קשה ונמשכת כמה חודשים, כדאי לפנות לעזרה.'}
+];
+function stageFor(d){
+  if(d==null)return STAGES[0];
+  return STAGES.find(x=>d>=x.min&&d<=x.max)||STAGES[0];
+}
+function openStages(cur){
+  const body=el('div',{},STAGES.map(x=>el('div',{class:'card',style:'margin:0 0 10px;'+(x.id===cur.id?'border-color:var(--accent);':'')},
+    el('div',{class:'stage-tag',text:x.title+' · '+x.when}),
+    el('p',{class:'lead',style:'margin:8px 0',text:x.expect}),
+    el('div',{class:'stage-tip'},el('b',{text:'טיפ להימנעות: '}),el('span',{text:x.tip})))),
+    el('p',{class:'small muted',text:'הערכה כללית על בסיס מחקרים ויועצי זוגיות. לא תחליף לייעוץ מקצועי.'}));
+  openModal({title:'השלבים והרגשות שמלווים אותם',content:body});
+}
+function stageCard(d){
+  if(d!=null&&d<-365)return null;
+  const st=stageFor(d);
+  return el('section',{},el('h2',{class:'sec',text:'מה צפוי עכשיו'}),
+    el('div',{class:'card stage'},
+      el('div',{class:'stage-tag',text:st.title}),
+      el('p',{class:'lead',style:'margin:8px 0',text:st.expect}),
+      el('div',{class:'stage-tip'},el('b',{text:'טיפ להימנעות: '}),el('span',{text:st.tip})),
+      el('div',{class:'page-actions',style:'margin-top:10px'},el('button',{class:'btn quiet sm',type:'button',text:'כל השלבים',onclick:()=>openStages(st)}))));
+}
+
+/* ---------- "בינינו": private feelings notes between the two partners ---------- */
+const N_EMO=[
+ {v:'excited',l:'מתרגש/ת',g:1,
+  w:'כיף לשתף. כדאי להוסיף מה בדיוק שימח אתכם, כדי שהשני יוכל לשמוח איתכם.',
+  r:'זה רגע טוב לשמוח ביחד. שמחה שמתקבלת בחום בונה אמון לימים הפחות קלים.'},
+ {v:'happy',l:'שמח/ה',g:1,
+  w:'ספרו על רגע מסוים שגרם לשמחה. פרט קטן הופך הודעה נעימה להודעה שנשארת.',
+  r:'שמחו איתם באמת: שאלו מה היה הכי טוב ובקשו שיספרו עוד. שמחה שמתקבלת בהתלהבות מחזקת את הקשר.'},
+ {v:'proud',l:'גאה בנו או בך',g:1,
+  w:'כתבו על מה בדיוק אתם גאים. פירוט שווה הרבה יותר מ"כל הכבוד".',
+  r:'קבלו את זה בלי להקטין ("זה כלום"). אפשר פשוט לומר תודה, ולהחזיר מחמאה אמיתית משלכם.'},
+ {v:'hopeful',l:'מלא/ת תקווה',g:1,
+  w:'שתפו מה אתם מצפים לו או רוצים לבנות. כך השני יכול להצטרף לחלום.',
+  r:'הצטרפו לחלום. שאלו איך זה נראה לו או לה, והוסיפו משהו משלכם.'},
+ {v:'calm',l:'רגוע/ה ובטוח/ה',g:1,
+  w:'אם הייתה תקופה קשה, כתבו מה השתנה. זה עוזר לשניכם לזכור מה עובד.',
+  r:'עצרו רגע ליהנות ממנו. אפשר לשאול מה עזר, כדי לשחזר את זה גם בימים עמוסים.'},
+ {v:'love',l:'אוהב/ת ומתגעגע/ת',g:1,
+  w:'משפט אחד אישי ("אהבתי איך שהיום ...") חזק יותר מהצהרה כללית.',
+  r:'לא צריך להגיב בנאום. מספיק משפט חם משלכם, או חיבוק כשפוגשים.'},
+ {v:'relieved',l:'נרגע/ה והקלה',g:1,
+  w:'ציינו מה הוקל, ואם יש מי שעזר לכם בזה.',
+  r:'שמחו בהקלה, ותנו קרדיט למי שעזר, כולל לעצמכם.'},
+ {v:'stressed',l:'לחוץ/ה',
+  w:'כדאי לנסח מה בדיוק לוחץ, דבר אחד ספציפי ולא "הכול".',
+  r:'לחץ לא תמיד קשור לסיבה שנאמרת. לרוב זה עומס שהצטבר. אין צורך להסכים עם כל פרט כדי לקחת אותו ברצינות.'},
+ {v:'angry',l:'כועס/ת או עצבני/ת',
+  w:'אם הכעס חזק, כתבו ועצרו שעה לפני שליחה. תארו מה קרה ומה אתם מרגישים, ולא מה השני "תמיד" עושה.',
+  r:'כעס בתקופה הזאת מסתיר לרוב עייפות, פחד או תחושה שלא מתחשבים. אין צורך להתגונן. מספיק להראות שהבנתם שזה חשוב.'},
+ {v:'worried',l:'מוטרד/ת או מפחד/ת',
+  w:'כתבו ממה בדיוק חוששים ולא רק שחוששים. כך לשני יש מה לענות עליו.',
+  r:'לא למהר להרגיע ב"הכול יהיה בסדר". עדיף לשאול ממה הכי מפחדים, ולבדוק אם יש משהו קטן שאפשר לעשות כבר השבוע.'},
+ {v:'doubt',l:'מלא/ת ספקות',
+  w:'ספקות לפני חתונה נפוצים. כתבו אותם כתחושה או כשאלה, לא כהחלטה. אם הם גדולים או נמשכים, כדאי לשקול גם שיחה עם אדם קרוב או עם יועץ.',
+  r:'לא להיעלב ולא למהר להרגיע. ספקות הם מידע. שאלו מה בדיוק מטריד, והקשיבו עד הסוף. אם זה נמשך, כדאי להיעזר ביועץ.'},
+ {v:'sad',l:'עצוב/ה',
+  w:'לא חייבים להסביר. אפשר לכתוב "אני עצוב/ה ולא בטוח/ה למה", וזה מספיק.',
+  r:'לא צריך להבין מה הסיבה כדי להיות שם. מספיק לומר שראיתם, ושאתם איתו או איתה.'},
+ {v:'alone',l:'מרגיש/ה לבד בעומס',
+  w:'כתבו דוגמה אחת קונקרטית לעומס שאתם נושאים, ומה הייתם רוצים שיילקח מכם.',
+  r:'זו לא בהכרח האשמה, אלא תחושה שהעומס לא מתחלק. שאלו איפה בדיוק היא מורגשת, והציעו לקחת משימה אחת עכשיו.'},
+ {v:'unseen',l:'מרגיש/ה שלא רואים אותי',
+  w:'ציינו מה עשיתם שלא נראה, בלי האשמה: "השבוע טיפלתי ב־…, והיה לי חשוב שתדעו".',
+  r:'לפני שמסבירים, אומרים תודה על משהו ספציפי שהשני עשה לאחרונה. אחר כך שואלים מה עוד לא נראה.'},
+ {v:'guilty',l:'מרגיש/ה אשמה',
+  w:'אפשר לשתף אשמה. ציינו על מה, ומה היה עוזר לכם להרגיש טוב יותר.',
+  r:'אין צורך לסלוח או להאשים. אפשר לשאול "מה היית רוצה שיקרה עכשיו?", ולהזכיר שהכול ניתן לתיקון.'},
+ {v:'grateful',l:'אסיר/ת תודה',g:1,
+  w:'תודה ספציפית שווה יותר מתודה כללית. כתבו על מה.',
+  r:'לקבל בפשטות ולהחזיר במילה אחת משלכם. גם דברים טובים כדאי לכתוב בימים עמוסים.'}
+];
+const N_TOP=[
+ {v:'guests',l:'רשימת המוזמנים',
+  t:'ברשימת מוזמנים כל אחד נאבק על אנשים שחשובים לו. פשרה שעובדת: מספר שווה של שמות "חובה" לכל צד, ורק אחר כך שמות "נחמד שיהיה". כתבו שמות ולא רק מספרים.'},
+ {v:'money',l:'הכסף והתקציב',
+  t:'לפני שמדברים על סכומים, הסכימו על שלושה דברים שחשובים לשניכם באמת. על כל השאר אפשר לחסוך בלי לריב.'},
+ {v:'family',l:'ההורים והמשפחה',
+  t:'את השיחה עם ההורים מנהל מי שההורים שלו. בן או בת הזוג תומכים ולא מנהלים אותה. כדאי להסכים מראש מה אומרים להורים ואיך.'},
+ {v:'tasks',l:'חלוקת המשימות',
+  t:'רשמו את כל המשימות, כולל העבודה הבלתי נראית (תיאומים, תשלומים, טלפונים), וחלקו מחדש לפי מה שקורה בפועל.'},
+ {v:'decisions',l:'ההחלטות על האולם והספקים',
+  t:'החלטות קטנות לא שוות מריבה. כלל פשוט: למי שהנושא חשוב לו יותר, יש מילה אחרונה.'},
+ {v:'us',l:'הקשר בינינו',
+  t:'לא פותחים שיחה על הקשר באמצע ריב או בלילה. קבעו שעה שקטה ואל תוותרו עליה, כך שיהיה ברור שזה חשוב לשניכם.'},
+ {v:'wedding',l:'החתונה עצמה והציפיות',
+  t:'בחרו שלושה רגעים שהם רק בשבילכם ביום האירוע. את כל השאר תכננו, ושחררו מהצורך לשלוט.'},
+ {v:'other',l:'',t:''}
+];
+const N_NEED=[
+ {v:'listen',l:'שתקשיבו לי בלי לפתור',s:'מה שיעזור לי עכשיו הוא שתקשיב/י לי, בלי לנסות לפתור.',
+  r:'בלי לתקן ובלי להסביר. שאלו "ספר/י לי עוד?", ואז חזרו במילים שלכם על מה ששמעתם: "אם הבנתי נכון, ...". רק אחר כך, אם צריך, שאלו אם רוצים רעיונות.'},
+ {v:'decide',l:'שנחליט על זה יחד',s:'הייתי רוצה שנחליט על זה יחד.',
+  r:'קבעו 20 דקות בזמן רגוע, לא באמצע יום עבודה או מול ההורים. כל אחד כותב מראש מה חשוב לו, ומחפשים פתרון שמכבד את שניכם.'},
+ {v:'help',l:'עזרה מעשית',s:'אשמח לעזרה מעשית.',
+  r:'שאלו "איזו משימה אחת אפשר לקחת ממך היום?" ועשו אותה. עדיף משימה אחת שבוצעה על שלוש הצעות.'},
+ {v:'space',l:'קצת מרחב וזמן',s:'אני צריך/ה קצת מרחב וזמן, ואחזור אליך.',
+  r:'כבדו את הבקשה ואמרו מתי תחזרו לשיחה: "אחרי ארוחת ערב" או "מחר בבוקר". מרחב בלי זמן חזרה נחווה כנטישה.'},
+ {v:'close',l:'קרבה וביטחון',s:'אני צריך/ה קרבה וביטחון.',
+  r:'לא צריך הרבה מילים. חיבוק או משפט כמו "אני איתך, גם כשקשה" מספיקים.'},
+ {v:'celebrate',l:'שנחגוג את זה ביחד',s:'בא לי שנחגוג את זה ביחד.',
+  r:'תכננו משהו קטן ומיידי: ארוחה, טיול או כוס יין. חגיגה לא חייבת להיות גדולה.'},
+ {v:'know',l:'רק שתדעו, לא צריך כלום',s:'רציתי רק לשתף, אין צורך שתעשה/י משהו.',
+  r:'מספיק לומר "קיבלתי, תודה ששיתפת". אפשר לשאול שוב בעוד יום או יומיים אם משהו השתנה.'}
+];
+const nEmo=v=>N_EMO.find(x=>x.v===v)||{l:'',w:'',r:''};
+const nTop=v=>N_TOP.find(x=>x.v===v)||{l:'',t:''};
+const nNeed=v=>N_NEED.find(x=>x.v===v)||{l:'',s:'',r:''};
+const myEmail=()=>((S.user&&S.user.email)||'').toLowerCase();
+const partnerKey=()=>'wed-partner:'+myEmail();
+const getPartner=()=>(ls.get(partnerKey())||'').toLowerCase();
+const seenKey=()=>'wed-seen-notes:'+myEmail();
+const getSeen=()=>{try{return new Set(JSON.parse(ls.get(seenKey())||'[]'));}catch(e){return new Set();}};
+const saveSeen=set=>ls.set(seenKey(),JSON.stringify([...set].slice(-400)));
+const hiddenKey=()=>'wed-hidden-notes:'+myEmail();
+const getHidden=()=>{try{return new Set(JSON.parse(ls.get(hiddenKey())||'[]'));}catch(e){return new Set();}};
+function listenNotes(user){
+  const em=((user&&user.email)||'').toLowerCase();if(!em)return;
+  const mk=(field,key)=>S.db.collection('notes').where(field,em).onSnapshot(snap=>{
+    const m=new Map();
+    snap.docs.forEach(d=>{const x=d.data();if(x&&x.author)m.set(d.id,Object.assign({id:d.id},x));});
+    S.notes[key]=m;S.notes.err='';scheduleRender();
+  },err=>{S.notes.err=(err&&err.code)||'err';scheduleRender();});
+  unsubs.push(mk('author','out'),mk('to','inn'));
+}
+function allNotes(){
+  const hid=getHidden();
+  return [...S.notes.out.values(),...[...S.notes.inn.values()].filter(n=>!hid.has(n.id))].sort((a,b)=>(b.at||0)-(a.at||0));
+}
+function unseenCount(){const seen=getSeen(),hid=getHidden();return [...S.notes.inn.values()].filter(n=>!seen.has(n.id)&&!hid.has(n.id)).length;}
+function openPartnerSetup(after){
+  const inp=el('input',{id:'pt-mail',type:'email',inputmode:'email',dir:'ltr',autocomplete:'off',placeholder:'name@gmail.com',value:getPartner()});
+  const err=el('div',{class:'form-error',hidden:true,role:'alert'});
+  let m;
+  const form=el('form',{novalidate:true,onsubmit:e=>{
+    e.preventDefault();
+    const v=inp.value.trim().toLowerCase();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)){err.textContent='כתבו כתובת מייל תקינה.';err.hidden=false;return;}
+    if(v===myEmail()){err.textContent='זו הכתובת שלכם. כתבו את הכתובת של בן או בת הזוג.';err.hidden=false;return;}
+    ls.set(partnerKey(),v);m.close();scheduleRender();if(after)after();
+  }},
+    el('p',{class:'lead',text:'מה שתכתבו כאן יופיע רק אצלכם ואצל בן או בת הזוג, ולא אצל שאר המשתמשים של האפליקציה.'}),
+    el('div',{class:'field'},el('label',{for:'pt-mail',text:'כתובת המייל (Google) של בן או בת הזוג'}),inp,el('div',{class:'help',text:'חייבת להיות אחת מהכתובות שהוזמנו לאפליקציה. כדאי לבדוק שהיא נכונה.'})),
+    err,el('div',{class:'actions'},el('button',{class:'btn primary',type:'submit',text:'שמירה'}),el('button',{class:'btn',type:'button',text:'ביטול',onclick:()=>m.close()})));
+  m=openModal({title:'עם מי משתפים?',content:form,focus:'#pt-mail'});
+}
+function noteSentence(emo,top,need){
+  const e=nEmo(emo),t=nTop(top),n=nNeed(need);
+  if(!e.l)return '';
+  return 'כרגע אני '+e.l+(t.l?', בנושא '+t.l:'')+'.'+(n.s?' '+n.s:'');
+}
+function openCompose(replyTo){
+  if(!getPartner()){openPartnerSetup(()=>openCompose(replyTo));return;}
+  const st={emo:'',top:'',need:''};
+  let edited=false,m;
+  const ta=el('textarea',{id:'nt-text',rows:5,maxlength:'1500',placeholder:'בוחרים רגש וצורך, והניסוח יופיע כאן. אפשר לערוך ולהוסיף.'});
+  const tipW=el('div',{class:'stage-tip',hidden:true});
+  const send=el('button',{class:'btn primary',type:'submit',text:'שליחה',disabled:true});
+  const err=el('div',{class:'form-error',hidden:true,role:'alert'});
+  const chips=(label,list,key)=>{
+    const row=el('div',{class:'chips'});
+    const refresh=()=>{const sc=row.closest('form')||document;sc.querySelectorAll('.chipbtn[data-k="'+key+'"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===st[key])));};
+    list.forEach(o=>{if(!o.l)return;row.append(el('button',{class:'chipbtn',type:'button','data-k':key,'data-v':o.v,'aria-pressed':'false',text:o.l,onclick:()=>{st[key]=st[key]===o.v?'':o.v;refresh();upd();}}));});
+    return el('div',{class:'field'},el('label',{text:label}),row);
+  };
+  const upd=()=>{
+    if(!edited)ta.value=noteSentence(st.emo,st.top,st.need);
+    const w=st.emo?nEmo(st.emo).w:'';
+    tipW.hidden=!w;tipW.textContent='';
+    if(w)tipW.append(el('b',{text:'לפני שליחה: '}),el('span',{text:w}));
+    send.disabled=!(st.emo&&ta.value.trim());
+  };
+  ta.addEventListener('input',()=>{edited=true;upd();});
+  const form=el('form',{novalidate:true,onsubmit:async e=>{
+    e.preventDefault();
+    const text=ta.value.trim();
+    if(!st.emo||!text)return;
+    send.disabled=true;send.textContent='שולח…';
+    try{
+      const ref=S.db.collection('notes').doc();
+      await ref.set({author:myEmail(),authorName:ME||'',to:getPartner(),emotion:st.emo,topic:st.top||'other',need:st.need||'',text:text.slice(0,1500),replyTo:replyTo||'',at:Date.now()});
+      toast('נשלח. רק אתם ובן או בת הזוג רואים את זה');
+      m.close();go('notes');
+    }catch(ex){
+      send.disabled=false;send.textContent='שליחה';
+      err.textContent=(ex&&ex.code==='permission-denied')?'השליחה נחסמה. ייתכן שצריך לעדכן את כללי האבטחה ב־Firebase, או שכתובת בן או בת הזוג לא נכונה.':'השליחה לא הצליחה. בדקו את החיבור ונסו שוב.';
+      err.hidden=false;
+    }
+  }},
+    el('p',{class:'lead',text:replyTo?'תגובה לבן או בת הזוג. הניסוח נשלח רק אליהם.':'מה עולה לכם? בוחרים, ואפשר לערוך את הניסוח. זה נשלח רק לבן או בת הזוג שבחרתם.'}),
+    chips('איזה רגש נעים עולה?',N_EMO.filter(x=>x.g),'emo'),
+    chips('או רגש מאתגר?',N_EMO.filter(x=>!x.g),'emo'),
+    chips('סביב מה?',N_TOP,'top'),
+    chips('מה יעזור לכם עכשיו?',N_NEED,'need'),
+    el('div',{class:'field'},el('label',{for:'nt-text',text:'הניסוח'}),ta),
+    tipW,err,
+    el('div',{class:'actions'},send,el('button',{class:'btn',type:'button',text:'ביטול',onclick:()=>m.close()})));
+  m=openModal({title:replyTo?'תגובה':'משהו שעולה לי',content:form});
+  upd();
+}
+function noteCard(n,fresh){
+  const mine=n.author===myEmail();
+  const e=nEmo(n.emotion),t=nTop(n.topic),need=nNeed(n.need);
+  const who=mine?'אני':(n.authorName||'בן/בת הזוג');
+  const when=new Date(n.at||Date.now()).toLocaleString('he-IL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  const kids=[
+    el('div',{style:'display:flex;justify-content:space-between;gap:8px;align-items:center'},
+      el('b',{text:who+(n.replyTo?' · תגובה':'')}),
+      el('span',{class:'small muted'},fresh?el('b',{style:'color:var(--accent)',text:'חדש · '}):null,when)),
+    el('div',{class:'chips',style:'margin:6px 0'},
+      el('span',{class:'stage-tag',text:e.l}),t.l?el('span',{class:'stage-tag',text:t.l}):null,need.l?el('span',{class:'stage-tag',text:need.l}):null),
+    el('p',{class:'lead',style:'margin:6px 0;white-space:pre-wrap',text:n.text})];
+  if(!mine){
+    const parts=[e.r,need.r,t.t].filter(Boolean);
+    kids.push(el('div',{class:'stage-tip'},el('b',{text:'איך להגיב: '}),el('span',{text:parts.join(' ')})));
+    kids.push(el('div',{class:'page-actions',style:'margin-top:8px'},
+      el('button',{class:'btn sm primary',type:'button',text:'לענות',onclick:()=>openCompose(n.id)}),
+      el('button',{class:'btn sm quiet',type:'button',text:'הסתרה אצלי',onclick:async()=>{
+        if(!await askConfirm({title:'להסתיר?',text:'ההודעה תוסתר רק אצלכם. אצל השולח/ת היא תישאר.',yes:'הסתרה'}))return;
+        const h=getHidden();h.add(n.id);ls.set(hiddenKey(),JSON.stringify([...h]));scheduleRender();}})));
+  }else{
+    kids.push(el('div',{class:'stage-tip'},el('b',{text:'מה עכשיו: '}),el('span',{text:n.need==='space'?'ביקשתם מרחב, וכדאי לחזור לשיחה בזמן שציינתם.':'תנו לשני זמן להגיב. אם עבר יום או יומיים בלי תגובה, אפשר לשאול בעדינות אם ראה/תה.'})));
+    kids.push(el('div',{class:'page-actions',style:'margin-top:8px'},
+      el('button',{class:'btn sm quiet bad',type:'button',text:'מחיקה',onclick:async()=>{
+        if(!await askConfirm({title:'למחוק את ההודעה?',text:'היא תימחק גם אצל בן או בת הזוג.',yes:'מחיקה',danger:true}))return;
+        try{await S.db.collection('notes').doc(n.id).delete();}catch(ex){toast('המחיקה לא הצליחה');}}})));
+  }
+  return el('div',{class:'card',style:'margin:0 0 10px'+(fresh?';border-color:var(--accent)':'')},kids);
+}
+views.notes={
+  refs:null,fresh:new Set(),
+  mount(root){
+    this.fresh=new Set();
+    const R={body:el('div',{class:'stack'})};
+    root.append(pageHead('בינינו',[addBtn('חזרה',()=>go('home'),false),addBtn('משהו שעולה לי',()=>openCompose(''))]),R.body);
+    this.refs=R;
+  },
+  update(){
+    const R=this.refs;if(!R)return;
+    const seen=getSeen();let changed=false;
+    S.notes.inn.forEach(n=>{if(!seen.has(n.id)){this.fresh.add(n.id);seen.add(n.id);changed=true;}});
+    if(changed)saveSeen(seen);
+    const pt=getPartner();
+    const top=el('div',{class:'card'},
+      el('p',{class:'lead',style:'margin:0 0 6px',text:'מקום לכתוב ברוגע מה עולה בתקופה הזאת, ולשתף את בן או בת הזוג בצורה שקולה. כל הודעה מגיעה עם הצעה איך להגיב.'}),
+      el('p',{class:'small muted',style:'margin:0',text:pt?'רק אתם ו־'+pt+' רואים את זה.':'עוד לא הגדרתם עם מי משתפים.'}),
+      el('div',{class:'page-actions',style:'margin-top:8px'},el('button',{class:'btn sm',type:'button',text:pt?'שינוי בן/בת זוג':'בחירת בן/בת זוג',onclick:()=>openPartnerSetup()})));
+    const kids=[top];
+    if(S.notes.err==='permission-denied')kids.push(el('div',{class:'alert warn'},el('b',{text:'כדי להפעיל את זה צריך לעדכן את כללי האבטחה ב־Firebase (הוראות בצ׳אט).'})));
+    const list=allNotes();
+    kids.push(list.length?list.map(n=>noteCard(n,this.fresh.has(n.id))):el('div',{class:'card empty muted',text:'עוד אין הודעות.'}));
+    fill(R.body,kids);
+  }
+};
+function notesHomeCard(){
+  const n=unseenCount();
+  return el('section',{},el('h2',{class:'sec',text:'בינינו'}),
+    el('div',{class:'card'},
+      el('p',{class:'lead',style:'margin:0 0 8px',text:n?pl(n,'יש הודעה אחת חדשה','יש הודעות חדשות')+' מבן או בת הזוג.':'משהו עולה לכם? אפשר לכתוב ולשתף בצורה שקולה, רק עם בן או בת הזוג.'}),
+      el('div',{class:'page-actions'},
+        el('button',{class:'btn primary',type:'button',text:'משהו שעולה לי',onclick:()=>openCompose('')}),
+        el('button',{class:'btn',type:'button',text:n?'לקרוא ('+n+')':'ההודעות שלנו',onclick:()=>go('notes')}))));
+}
+
 views.home={
   mount(){},
   update(root){
@@ -1023,7 +1322,7 @@ views.home={
     const alertBox=el('div',{class:'alerts'},alerts.length?alerts.map(a=>el('button',{class:'alert '+a.tone,type:'button',onclick:a.fn},el('b',{text:a.text}),el('span',{text:'‹'}))):el('div',{class:'alert good'},el('b',{text:'הכול בשליטה. אין כרגע משהו שדורש תשומת לב.'})));
     const next=ts.open.slice().sort(byDue).slice(0,5);
     const nextBox=next.length?el('div',{class:'card list'},next.map(taskRow)):el('div',{class:'card muted',text:ts.total?'כל המשימות הושלמו.':'עוד אין משימות. אפשר להוסיף בלשונית משימות.'});
-    fill(root,el('div',{class:'stack'},hero,photoSection(),tiles,el('section',{},el('h2',{class:'sec',text:'דורש תשומת לב'}),alertBox),el('section',{},el('h2',{class:'sec',text:'המשימות הקרובות'}),nextBox)));
+    fill(root,el('div',{class:'stack'},hero,photoSection(),tiles,el('section',{},el('h2',{class:'sec',text:'דורש תשומת לב'}),alertBox),stageCard(d),notesHomeCard(),el('section',{},el('h2',{class:'sec',text:'המשימות הקרובות'}),nextBox)));
   }
 };
 
@@ -2194,6 +2493,7 @@ function listenMeta(){
 function stopListening(){unsubs.splice(0).forEach(u=>{try{u();}catch(e){}});}
 function resetData(){
   COLLS.forEach(c=>{S.data[c]=new Map();});
+  S.notes={out:new Map(),inn:new Map(),err:''};
   S.data.meta=null;S.data.photos=new Map();S.live={};S.slow=false;S.firstRun=false;S.editing=null;
   if(S.timer){clearTimeout(S.timer);S.timer=0;}
 }
@@ -2203,6 +2503,7 @@ function startFor(user){
   S.gate=null;S.db=FB.db;
   COLLS.forEach(c=>unsubs.push(listen(c)));
   unsubs.push(listenMeta());
+  listenNotes(user);
   S.timer=setTimeout(()=>{if(!['tasks','budget','guests','vendors','tables','meta'].every(k=>S.live[k])){S.slow=true;scheduleRender();}},10000);
   scheduleRender();
 }
