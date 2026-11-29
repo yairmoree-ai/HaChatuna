@@ -5,14 +5,23 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#1B5B54">
-<title>אישור הגעה</title>
+<title>הזמנה לחתונה</title>
+<meta property="og:type" content="website">
+<meta property="og:title" content="הזמנה לחתונה שלנו">
+<meta property="og:description" content="נשמח שתאשרו הגעה בלחיצה אחת">
+<meta property="og:image" content="https://yairmoree-ai.github.io/HaChatuna/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 :root{--bg:#F1F4F3;--surface:#fff;--ink:#16262A;--muted:#566A6E;--line:#DBE3E1;--accent:#1B5B54;--accent-ink:#fff;--accent-soft:#DCEBE8;--good:#2B7A4B;--good-soft:#DFF0E5;--bad:#B03A2E;--bad-soft:#F6DEDA;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#0E1718;--surface:#152325;--ink:#E5EEEC;--muted:#93A8A5;--line:#27393C;--accent:#6CBFB1;--accent-ink:#0B1F1C;--accent-soft:#1C3A38;--good:#6CCB8F;--good-soft:#1B3A29;--bad:#F08A7C;--bad-soft:#44211D;color-scheme:dark}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:'Heebo',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;font-size:17px;line-height:1.5;min-height:100vh;display:flex;justify-content:center;padding:20px 14px}
 main{width:100%;max-width:480px}
-.hero{background:var(--accent);color:var(--accent-ink);border-radius:18px;padding:26px 20px;text-align:center;margin-bottom:14px}
+.hero{background:var(--accent);color:var(--accent-ink);border-radius:18px;text-align:center;margin-bottom:14px;overflow:hidden}
+.hero img{display:block;width:100%;height:auto;background:#F6F4F1}
+.hero .ht{padding:22px 20px 24px}
 .hero h1{margin:0 0 6px;font-family:'Frank Ruhl Libre',Georgia,serif;font-size:30px;font-weight:700}
 .hero p{margin:0;opacity:.92}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px}
@@ -58,7 +67,7 @@ function el(t,a,...k){const e=document.createElement(t);for(const x in (a||{})){
 function show(...k){app.textContent='';k.flat().forEach(x=>app.append(x));}
 const token=(new URLSearchParams(location.search).get('t')||'').trim();
 const DIETS=[['none','ללא הגבלה'],['veg','צמחוני'],['vegan','טבעוני'],['gf','ללא גלוטן'],['other','אחר (אפשר לפרט בהערה)']];
-function hero(couple,sub){return el('div',{class:'hero'},el('h1',{text:couple||'הזמנה לחתונה'}),el('p',{text:sub}));}
+function hero(couple,sub){return el('div',{class:'hero'},el('img',{src:'og.jpg',alt:'',width:'1200',height:'630'}),el('div',{class:'ht'},el('h1',{text:couple||'הזמנה לחתונה'}),el('p',{text:sub})));}
 function problem(msg){show(hero('','אישור הגעה'),el('div',{class:'card'},el('p',{text:msg,style:'margin:0'})));}
 if(!/^[A-Za-z0-9_-]{16,64}$/.test(token)){problem('הקישור לא תקין. כדאי לבקש מאיתנו קישור חדש.');}
 else main();
