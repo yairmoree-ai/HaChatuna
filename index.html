@@ -410,8 +410,10 @@ const SCHEMA={
     {k:'due',label:'עד מתי',type:'date'},
     {k:'cat',label:'קטגוריה',type:'select',options:TCATS},
     {k:'note',label:'הערות',type:'textarea'},
-    {k:'done',label:'המשימה הושלמה',type:'checkbox'}],
-    defaults:()=>({title:'',due:'',cat:'אחר',note:'',done:false})},
+    {k:'done',label:'המשימה הושלמה',type:'checkbox'},
+    {k:'rel',type:'number',hidden:true},
+    {k:'auto',type:'checkbox',hidden:true}],
+    defaults:()=>({title:'',due:'',cat:'אחר',note:'',done:false,rel:0,auto:false})},
   budget:{one:'סעיף',fields:[
     {k:'name',label:'שם הסעיף',type:'text',req:true,ph:'למשל: צלם'},
     {k:'cat',label:'קטגוריה',type:'select',options:BCATS},
@@ -451,8 +453,9 @@ const SCHEMA={
     {k:'nameB',label:'שם שני',type:'text',ph:'למשל: אורי'},
     {k:'date',label:'תאריך החתונה',type:'date'},
     {k:'venue',label:'מקום האירוע',type:'text'},
+    {k:'tentative',label:'התאריך עדיין לא סופי',type:'checkbox'},
     {k:'budget',label:'תקציב כולל',type:'number',money:true}],
-    defaults:()=>({nameA:'',nameB:'',date:'',venue:'',budget:0})}
+    defaults:()=>({nameA:'',nameB:'',date:'',venue:'',tentative:false,budget:0})}
 };
 const defOf=(coll,k)=>SCHEMA[coll].fields.find(f=>f.k===k);
 const norm=(d,v)=>!d?v:d.type==='number'?(+v||0):d.type==='checkbox'?!!v:(v==null?'':v);
@@ -792,6 +795,7 @@ function openEditor(coll,item,defaults){
   const changed=()=>{m.dirty=true;};
   form.append(notice);
   sc.fields.forEach(def=>{
+    if(def.hidden)return;
     if(coll==='tasks'&&def.k==='done'&&isNew)return;
     const f=buildField(def,v0[def.k]);inputs[def.k]=f.input;
     f.input.addEventListener('input',changed);f.input.addEventListener('change',changed);
@@ -808,6 +812,7 @@ function openEditor(coll,item,defaults){
     const bad=sc.fields.find(d=>d.req&&!vals[d.k]);
     if(bad){err.textContent='צריך למלא: '+bad.label;err.hidden=false;inputs[bad.k].focus();return;}
     err.hidden=true;saveBtn.disabled=true;saveBtn.textContent='שומר…';
+    if(coll==='tasks'&&!isNew&&norm(defOf('tasks','due'),vals.due)!==norm(defOf('tasks','due'),base.due))vals.auto=false;
     let ok;
     if(isNew){
       const r=await createDoc(coll,vals);
@@ -818,7 +823,10 @@ function openEditor(coll,item,defaults){
       const r=await saveWithResolve(coll,item.id,base,ch);
       ok=await handleResult(r,coll,item.id,vals);
     }
-    if(ok)m.close();else{saveBtn.disabled=false;saveBtn.textContent='שמירה';}
+    if(ok){
+      m.close();
+      if(coll==='meta'&&validDate(vals.date)&&vals.date!==(base&&base.date||''))setTimeout(()=>offerRecalc(vals.date),300);
+    }else{saveBtn.disabled=false;saveBtn.textContent='שמירה';}
   });
   m=openModal({title:isNew?(coll==='tasks'?'משימה חדשה':coll==='guests'?'אורח חדש':coll==='budget'?'סעיף חדש':coll==='vendors'?'ספק חדש':'שולחן חדש'):(coll==='meta'?'פרטי החתונה':'עריכה'),content:form,onClose:()=>{if(S.editing&&S.editing.m===m)S.editing=null;}});
   if(!isNew)S.editing={m:m,coll:coll,id:item.id,base:base,notice:notice};
@@ -901,7 +909,7 @@ views.home={
     const hasP=!!(mp&&safeImg(mp));
     const hero=el('div',{class:'card hero'+(hasP?' has-photo':''),style:hasP?'background-image:linear-gradient(180deg,rgba(10,30,28,.15),rgba(10,30,28,.8)),url("'+photoUrl(mp)+'")':null},
       el('div',{class:'names',text:names}),
-      hasDate?el('div',{class:'when',text:fmtDate(m.date,true)+(m.venue?' · '+m.venue:'')}):(m&&m.venue?el('div',{class:'when',text:m.venue}):null),
+      hasDate?el('div',{class:'when',text:fmtDate(m.date,true)+(m.tentative?' (תאריך משוער)':'')+(m.venue?' · '+m.venue:'')}):(m&&m.venue?el('div',{class:'when',text:m.venue}):null),
       countEl,
       el('div',{class:'page-actions'},
         el('button',{class:'btn',type:'button',text:'עריכת פרטי החתונה',onclick:openMetaEditor}),
@@ -934,7 +942,10 @@ views.home={
 /* tasks */
 function byDue(a,b){
   const da=validDate(a.due)?a.due:'9999',db2=validDate(b.due)?b.due:'9999';
-  return da<db2?-1:da>db2?1:he(a.title,b.title);
+  if(da<db2)return -1;
+  if(da>db2)return 1;
+  if(a.auto===true&&b.auto===true&&(+a.rel||0)!==(+b.rel||0))return (+b.rel||0)-(+a.rel||0);
+  return he(a.title,b.title);
 }
 function dueLabel(t){
   if(!validDate(t.due))return null;
@@ -946,6 +957,14 @@ function dueLabel(t){
   if(d<=7)return {text:'בעוד '+d+' ימים',cls:'soon'};
   return {text:fmtDate(t.due),cls:''};
 }
+function relLabel(t){
+  if(t.auto!==true)return null;
+  const r=+t.rel||0;
+  if(r<0)return 'אחרי החתונה';
+  if(r>=60)return 'כ־'+Math.round(r/30)+' חודשים לפני החתונה';
+  if(r>=14)return 'כ־'+Math.round(r/7)+' שבועות לפני החתונה';
+  return r+' ימים לפני החתונה';
+}
 function taskRow(t){
   const dl=dueLabel(t);
   const cb=el('input',{type:'checkbox',class:'check',checked:!!t.done,'aria-label':'סימון כהושלמה: '+t.title,onchange:e=>quickUpdate('tasks',t.id,{done:e.target.checked})});
@@ -953,7 +972,7 @@ function taskRow(t){
     el('label',{class:'check-wrap'},cb),
     el('button',{class:'row-main',type:'button',onclick:()=>openEditor('tasks',t)},
       el('span',{class:'row-title',text:t.title}),
-      el('span',{class:'row-meta'},t.cat?el('span',{text:t.cat}):null,dl?el('span',{class:dl.cls,text:dl.text}):null,t.note?el('span',{text:'יש הערה'}):null)));
+      el('span',{class:'row-meta'},t.cat?el('span',{text:t.cat}):null,dl?el('span',{class:dl.cls,text:dl.text}):(relLabel(t)?el('span',{text:relLabel(t)}):null),t.note?el('span',{text:'יש הערה'}):null)));
 }
 views.tasks={
   refs:null,
@@ -980,7 +999,7 @@ views.tasks={
     R.cat.value=ui.cat;
     const all=[...S.data.tasks.values()];
     if(!all.length){
-      fill(R.list,S.live.tasks?emptyState('עוד אין משימות','אפשר להקליד משימה למעלה, או לטעון רשימה מומלצת שמתאימה לתאריך החתונה.',[addBtn('טעינת רשימה מומלצת',loadTemplate)]):el('div',{class:'skeleton',text:'טוען…'}));
+      fill(R.list,S.live.tasks?emptyState('עוד אין משימות','אפשר להקליד משימה למעלה, או לטעון רשימה מומלצת. אם עדיין אין תאריך חתונה, המשימות ייטענו בלי תאריכים ויתוזמנו כשתקבעו אותו.',[addBtn('טעינת רשימה מומלצת',loadTemplate)]):el('div',{class:'skeleton',text:'טוען…'}));
       return;
     }
     const list=all.filter(t=>(ui.cat==='all'||t.cat===ui.cat)&&(ui.filter==='all'||(ui.filter==='done')===!!t.done));
@@ -992,22 +1011,38 @@ views.tasks={
     fill(R.list,secs.length?secs.map(s=>el('section',{class:'group'},el('h3',{class:'group-title '+(s[2]||''),text:s[0]+' · '+s[1].length}),el('div',{class:'card list'},s[1].map(taskRow)))):el('div',{class:'card muted',text:'אין משימות שמתאימות לסינון.'}));
   }
 };
+function dueFor(wd,rel,t0){
+  const d=new Date(wd);d.setDate(d.getDate()-rel);
+  return isoDate(d<t0?t0:d);
+}
 async function loadTemplate(){
   const m=S.data.meta;
-  if(!m||!validDate(m.date)){toast('קבעו קודם תאריך חתונה');openMetaEditor();return;}
+  const hasDate=!!(m&&validDate(m.date));
   const have=new Set([...S.data.tasks.values()].map(t=>t.title));
   const list=TEMPLATE.filter(t=>!have.has(t.t));
   if(!list.length){toast('כל המשימות המומלצות כבר ברשימה');return;}
-  const wd=parseD(m.date),t0=today0();
+  const wd=hasDate?parseD(m.date):null,t0=today0();
   toast('מוסיף '+list.length+' משימות…',{ms:3000});
   let n=0;
   for(const t of list){
-    const due=new Date(wd);due.setDate(due.getDate()-t.d);
-    const r=await createDoc('tasks',{title:t.t,cat:t.c,due:isoDate(due<t0?t0:due),done:false,note:''});
+    const r=await createDoc('tasks',{title:t.t,cat:t.c,due:hasDate?dueFor(wd,t.d,t0):'',done:false,note:'',rel:t.d,auto:true});
     if(r.status!=='ok'){toast(errText(r.code));break;}
     n++;
   }
-  if(n)toast('נוספו '+pl(n,'משימה אחת','משימות'));
+  if(n)toast(hasDate?'נוספו '+pl(n,'משימה אחת','משימות'):'נוספו '+pl(n,'משימה אחת','משימות')+' בלי תאריכים. כשתקבעו תאריך חתונה נחשב אותם.',{ms:hasDate?5000:8000});
+}
+function recalcCandidates(date){
+  const wd=parseD(date),t0=today0();
+  return [...S.data.tasks.values()].filter(t=>t.auto===true&&!t.done).map(t=>({t:t,due:dueFor(wd,+t.rel||0,t0)})).filter(x=>x.due!==(x.t.due||''));
+}
+async function offerRecalc(date){
+  const c=recalcCandidates(date);
+  if(!c.length)return;
+  const yes=await askConfirm({title:'לעדכן את תאריכי המשימות?',text:'קבעתם או שינתם את תאריך החתונה. לחשב מחדש את התאריכים של '+pl(c.length,'משימה מומלצת אחת','משימות מומלצות')+'? משימות שערכתם ידנית לא ישתנו.',yes:'עדכון',no:'לא עכשיו'});
+  if(!yes)return;
+  toast('מעדכן תאריכים…',{ms:2500});
+  for(const x of c){await quickUpdate('tasks',x.t.id,{due:x.due});}
+  toast('התאריכים עודכנו');
 }
 
 /* budget */
@@ -1390,7 +1425,7 @@ function openSetup(){
   if(!ME)form.append(el('div',{class:'field'},el('label',{for:'f-you',text:'איך לקרוא לך?'}),you,el('div',{class:'help',text:'השם יוצג למי שרואה שינויים שעשית, למשל כשיש התנגשות בין שני מכשירים.'})));
   sc.fields.forEach(def=>{const f=buildField(def,sc.defaults()[def.k]);inputs[def.k]=f.input;form.append(f.wrap);});
   const tpl=el('input',{id:'f-tpl',type:'checkbox',class:'check',checked:true});
-  form.append(el('div',{class:'field inline'},tpl,el('label',{for:'f-tpl',text:'לטעון רשימת משימות מומלצת לפי תאריך החתונה'})));
+  form.append(el('div',{class:'field inline'},tpl,el('label',{for:'f-tpl',text:'לטעון רשימת משימות מומלצת (אם אין עדיין תאריך, התאריכים יחושבו כשתקבעו אותו)'})));
   const err=el('div',{class:'form-error',hidden:true,role:'alert'});
   const btn=el('button',{class:'btn primary',type:'submit',text:'התחלה'});
   form.append(err,el('div',{class:'actions'},btn,el('button',{class:'btn',type:'button',text:'אחר כך',onclick:()=>m.close()})));
@@ -1406,7 +1441,7 @@ function openSetup(){
     if(r.status==='ok'||r.status==='exists'){
       m.close();
       if(r.status==='exists')toast('הפרטים כבר נשמרו ממכשיר אחר');
-      else if(tpl.checked&&validDate(vals.date)){S.data.meta=Object.assign({},vals);await loadTemplate();}
+      else if(tpl.checked){S.data.meta=Object.assign({},vals);await loadTemplate();}
     }else{toast(errText(r.code));btn.disabled=false;btn.textContent='התחלה';}
   });
   m=openModal({title:'ברוכים הבאים',content:form});
