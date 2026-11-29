@@ -124,7 +124,7 @@ input[type=text],input[type=number],input[type=date],input[type=tel],select,text
 input[type=tel]{direction:ltr;text-align:right}
 select{appearance:none;-webkit-appearance:none;padding-inline-end:12px;padding-inline-start:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23788' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:left 12px center}
 textarea{resize:vertical}
-.toolbar select{width:auto}
+.toolbar select{flex:1 1 150px;min-width:150px;width:auto;box-sizing:border-box;text-overflow:ellipsis}
 .check{appearance:none;-webkit-appearance:none;width:26px;height:26px;margin:0;border:2px solid var(--muted);border-radius:8px;display:grid;place-content:center;flex:none;cursor:pointer;background:transparent}
 .check:checked{background:var(--accent);border-color:var(--accent)}
 .check:checked::after{content:"";width:6px;height:12px;border:solid var(--accent-ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
@@ -324,7 +324,7 @@ body.gated .main{padding-bottom:48px}
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import {getAuth,onAuthStateChanged,signInWithPopup,signInWithRedirect,signInWithCredential,getRedirectResult,GoogleAuthProvider,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getAuth,onAuthStateChanged,signInWithPopup,signInWithRedirect,signInWithCredential,getRedirectResult,GoogleAuthProvider,signOut,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {initializeFirestore,getFirestore,persistentLocalCache,persistentMultipleTabManager,doc as fDoc,collection as fCol,getDoc,setDoc,updateDoc,deleteDoc,onSnapshot,runTransaction} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 /* ---------- Firebase glue: exposes the small db interface the app uses ---------- */
@@ -388,6 +388,12 @@ try{
     try{await signInWithCredential(auth,GoogleAuthProvider.credential(idToken));return '';}
     catch(e){return (e&&e.code)||'unknown';}
   };
+  const ec=async f=>{try{await f();return '';}catch(e){return (e&&e.code)||'unknown';}};
+  FB.emailSignIn=(em,pw)=>ec(()=>signInWithEmailAndPassword(auth,em,pw));
+  FB.emailSignUp=(em,pw)=>ec(async()=>{const c=await createUserWithEmailAndPassword(auth,em,pw);try{await sendEmailVerification(c.user);}catch(e){}});
+  FB.sendReset=em=>ec(()=>sendPasswordResetEmail(auth,em));
+  FB.resendVerify=()=>ec(()=>sendEmailVerification(auth.currentUser));
+  FB.recheck=async()=>{try{const u=auth.currentUser;await u.reload();await u.getIdToken(true);return u.emailVerified?u:null;}catch(e){return null;}};
   getRedirectResult(auth).catch(()=>{});
   FB.ok=true;
 }catch(e){FB.error=String(e&&e.message||e);}
@@ -1947,7 +1953,7 @@ function renderChrome(){
   else if(S.slow){cls+=' slow';txt='אין חיבור. ייתכן שהנתונים לא עדכניים.';}
   else txt='מתחבר…';
   sy.className=cls;sy.querySelector('span').textContent=txt;
-  sy.hidden=!!S.gate&&!S.user;
+  sy.hidden=!!S.gate;
   const so=document.getElementById('signout');
   document.getElementById('export').hidden=!S.user||!!S.gate;
   so.hidden=!S.user;so.title=S.user&&S.user.email?S.user.email:'';
@@ -1975,6 +1981,49 @@ function mountGsi(){
   box.dataset.done='1';
   try{window.google.accounts.id.renderButton(box,{theme:'outline',size:'large',type:'standard',shape:'pill',text:'signin_with',locale:'he',width:280});}catch(e){}
 }
+const EMAIL_ERR={
+  'auth/invalid-credential':'אימייל או סיסמה שגויים.','auth/wrong-password':'אימייל או סיסמה שגויים.','auth/user-not-found':'אימייל או סיסמה שגויים.',
+  'auth/invalid-email':'כתובת המייל לא תקינה.','auth/weak-password':'הסיסמה חלשה מדי. לפחות 6 תווים.',
+  'auth/email-already-in-use':'כבר יש חשבון עם המייל הזה. אם נכנסתם בעבר עם Google, לחצו "הגדרת סיסמה / שכחתי" כדי לקבל מייל להגדרת סיסמה.',
+  'auth/operation-not-allowed':'כניסה עם אימייל עדיין לא הופעלה.',
+  'auth/too-many-requests':'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות.','auth/network-request-failed':'אין חיבור לאינטרנט.'
+};
+function emailGate(){
+  const em=el('input',{id:'g-email',type:'email',autocomplete:'username',inputmode:'email',dir:'ltr',placeholder:'name@gmail.com'});
+  const pw=el('input',{id:'g-pw',type:'password',autocomplete:'current-password',dir:'ltr',placeholder:'סיסמה (לפחות 6 תווים)'});
+  const msg=el('div',{class:'form-error',hidden:true,role:'status'});
+  const say=(t,ok)=>{msg.textContent=t;msg.hidden=!t;msg.style.color=ok?'var(--good)':'';};
+  const busy=on=>form.querySelectorAll('button').forEach(b=>{b.disabled=on;});
+  const need=(withPw)=>{
+    const e=em.value.trim();
+    if(!e){say('כתבו את כתובת המייל.');em.focus();return null;}
+    if(withPw&&!pw.value){say('כתבו סיסמה.');pw.focus();return null;}
+    return e;
+  };
+  const form=el('form',{novalidate:true,onsubmit:async ev=>{
+    ev.preventDefault();const e=need(true);if(!e)return;
+    busy(true);say('');const c=await FB.emailSignIn(e,pw.value);busy(false);
+    if(c)say(EMAIL_ERR[c]||'הכניסה לא הצליחה ('+c+')');
+  }},
+    el('div',{class:'field'},el('label',{for:'g-email',text:'אימייל'}),em),
+    el('div',{class:'field'},el('label',{for:'g-pw',text:'סיסמה'}),pw),
+    msg,
+    el('div',{class:'page-actions',style:'justify-content:center'},
+      el('button',{class:'btn primary',type:'submit',text:'כניסה'}),
+      el('button',{class:'btn',type:'button',text:'יצירת חשבון חדש',onclick:async()=>{
+        const e=need(true);if(!e)return;
+        busy(true);say('');const c=await FB.emailSignUp(e,pw.value);busy(false);
+        if(c)say(EMAIL_ERR[c]||'יצירת החשבון לא הצליחה ('+c+')');}}),
+      el('button',{class:'btn quiet',type:'button',text:'הגדרת סיסמה / שכחתי',onclick:async()=>{
+        const e=need(false);if(!e)return;
+        busy(true);const c=await FB.sendReset(e);busy(false);
+        say(c&&c!=='auth/user-not-found'?(EMAIL_ERR[c]||'השליחה לא הצליחה ('+c+')'):'אם יש חשבון עם המייל הזה, נשלח אליו קישור להגדרת סיסמה. בדקו גם בספאם.',!c);}}),
+      el('button',{class:'btn quiet',type:'button',text:'חזרה',onclick:()=>{S.gate={type:'signin'};scheduleRender();}})));
+  return el('div',{class:'card empty gate'},
+    el('h3',{text:'כניסה עם אימייל'}),
+    el('p',{class:'muted',text:'רק כתובות מייל שהוזמנו יכולות להיכנס. פעם ראשונה? "יצירת חשבון חדש" ואז אימות במייל. כבר נכנסתם בעבר עם Google? לחצו "הגדרת סיסמה".'}),
+    form);
+}
 function gateCard(){
   const g=S.gate;
   if(g.type==='loading')return el('div',{class:'card skeleton',text:'טוען…'});
@@ -1982,7 +2031,19 @@ function gateCard(){
     el('h1',{class:'gate-title',text:'ניהול החתונה'}),
     el('p',{class:'muted',text:'כניסה עם חשבון Google שהוזמן. הנתונים פרטיים ומסתנכרנים בין המכשירים.'}),
     GOOGLE_CLIENT_ID?el('div',{id:'gbtn',class:'gbtn'}):null,
-    el('button',{class:'btn '+(GOOGLE_CLIENT_ID?'quiet':'primary'),type:'button',text:GOOGLE_CLIENT_ID?'הכפתור לא עובד? כניסה בשיטה אחרת':'כניסה עם Google',onclick:()=>{FB.signIn().then(c=>{if(c)toast('הכניסה לא הצליחה ('+c+')',{ms:8000});});}}));
+    el('button',{class:'btn '+(GOOGLE_CLIENT_ID?'quiet':'primary'),type:'button',text:GOOGLE_CLIENT_ID?'הכפתור לא עובד? כניסה בשיטה אחרת':'כניסה עם Google',onclick:()=>{FB.signIn().then(c=>{if(c)toast('הכניסה לא הצליחה ('+c+')',{ms:8000});});}}),
+    el('button',{class:'btn quiet',type:'button',text:'כניסה עם אימייל וסיסמה (מתאים לאפליקציה במסך הבית)',onclick:()=>{S.gate={type:'email'};scheduleRender();}}));
+  if(g.type==='email')return emailGate();
+  if(g.type==='verify')return el('div',{class:'card empty gate'},
+    el('h3',{text:'צריך לאמת את כתובת המייל'}),
+    el('p',{class:'muted',text:'שלחנו מייל אימות ל־'+((S.user&&S.user.email)||'')+'. לחצו על הקישור שבמייל (בדקו גם בספאם), ואז חזרו לכאן ולחצו "אימתתי".'}),
+    el('div',{class:'page-actions',style:'justify-content:center'},
+      el('button',{class:'btn primary',type:'button',text:'אימתתי, המשך',onclick:async e=>{
+        const b=e.currentTarget;b.disabled=true;
+        const u=await FB.recheck();b.disabled=false;
+        if(u){stopListening();resetData();startFor(u);}else toast('עדיין לא אומת. לחצו על הקישור במייל ונסו שוב.',{ms:6000});}}),
+      el('button',{class:'btn',type:'button',text:'שליחה מחדש',onclick:()=>{FB.resendVerify().then(c=>toast(c?'השליחה לא הצליחה ('+c+')':'נשלח מייל חדש',{ms:5000}));}}),
+      el('button',{class:'btn quiet',type:'button',text:'החלפת חשבון',onclick:()=>FB.signOut()})));
   if(g.type==='denied')return el('div',{class:'card empty gate'},
     el('h3',{text:'אין הרשאת גישה'}),
     el('p',{class:'muted',text:'החשבון '+((S.user&&S.user.email)||'')+' לא מורשה לראות את הנתונים. נסו להתחבר עם החשבון שהוזמן.'}),
@@ -2074,6 +2135,8 @@ function boot(){
     stopListening();resetData();
     modalStack.slice().forEach(m=>m.close());
     if(!user){S.user=null;S.gate={type:'signin'};scheduleRender();return;}
+    const needsVerify=!user.emailVerified&&(user.providerData||[]).some(x=>x.providerId==='password');
+    if(needsVerify){S.user=user;S.gate={type:'verify'};scheduleRender();return;}
     startFor(user);
   });
 }
