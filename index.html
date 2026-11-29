@@ -1707,6 +1707,152 @@ async function ensureRsvp(g){
   S.rsvp.m.set(token,Object.assign({token:token},doc));
   return token;
 }
+/* ---------- fill guest phone numbers from the phone's contacts (.vcf or Contact Picker) ---------- */
+function parseVcf(text){
+  text=String(text||'').replace(/\r\n?/g,'\n').replace(/=\n/g,'').replace(/\n[ \t]/g,'');
+  const out=[];
+  const qp=(v,params)=>{
+    if(!/QUOTED-PRINTABLE/i.test(params))return v;
+    try{return decodeURIComponent(v.replace(/%/g,'%25').replace(/=([0-9A-F]{2})/gi,'%$1'));}catch(e){return v;}
+  };
+  text.split(/BEGIN:VCARD/i).slice(1).forEach(card=>{
+    let fn='',n='';const tels=[];
+    card.split('\n').forEach(line=>{
+      const i=line.indexOf(':');if(i<0)return;
+      const head=line.slice(0,i),val=line.slice(i+1).trim();
+      const key=head.split(';')[0].replace(/^item\d+\./i,'').toUpperCase(),params=head.slice(key.length);
+      if(key==='FN')fn=qp(val,params).trim();
+      else if(key==='N'){const q=qp(val,params).split(';');n=[q[1],q[2],q[0]].filter(Boolean).join(' ').trim();}
+      else if(key==='TEL')tels.push(qp(val,params).replace(/^tel:/i,''));
+    });
+    out.push({name:fn||n,phones:tels});
+  });
+  return out;
+}
+function cleanContacts(list){
+  const seen=new Set(),out=[];
+  list.forEach(c=>{
+    const name=String(c.name||'').trim();
+    const phones=[...new Set((c.phones||[]).map(normPhone).filter(Boolean))];
+    if(!name||!phones.length)return;
+    const k=name+'|'+phones[0];if(seen.has(k))return;seen.add(k);
+    out.push({name:name,phones:phones});
+  });
+  return out.slice(0,3000).sort((a,b)=>a.name.localeCompare(b.name,'he'));
+}
+function normPhone(v){
+  let t=String(v||'').replace(/[^\d+]/g,'');
+  if(t.startsWith('00972'))t='0'+t.slice(5);
+  else if(t.startsWith('+972'))t='0'+t.slice(4);
+  else if(t.startsWith('972')&&t.length>=11)t='0'+t.slice(3);
+  return /^\+?\d{8,15}$/.test(t)?t:'';
+}
+const bestPhone=c=>c.phones.find(x=>/^05\d{8}$/.test(x))||c.phones[0];
+function matchContacts(guests,contacts){
+  const tok=n=>gKey(n).split(' ').filter(Boolean);
+  const cs=contacts.map(c=>({c:c,k:gKey(c.name),t:tok(c.name)}));
+  const res=new Map();
+  guests.forEach(g=>{
+    const gk=gKey(g.name),gt=new Set(tok(g.name));
+    let best=null,bs=0,tie=false;
+    cs.forEach(x=>{
+      let sc=0;
+      if(x.k===gk)sc=3;
+      else if(x.t.length>=2&&x.t.every(w=>gt.has(w)))sc=2;
+      else if(x.t.length>=2&&tok(g.name).length>=2&&[...gt].every(w=>x.t.includes(w)))sc=1;
+      if(sc>bs){bs=sc;best=x.c;tie=false;}else if(sc&&sc===bs)tie=true;
+    });
+    if(best&&!tie)res.set(g.id,best);
+  });
+  return res;
+}
+function openContactsImport(){
+  let m;
+  const box=el('div',{});
+  const canPick=!!(navigator.contacts&&navigator.contacts.select);
+  function start(msg){
+    fill(box,
+      el('p',{class:'lead',text:'ממלאים מספרי טלפון לאורחים שכבר ברשימה, לפי השם. כך אפשר לשלוח להם הזמנות.'}),
+      msg?el('div',{class:'form-error',role:'alert',text:msg}):null,
+      canPick?el('div',{class:'field'},el('button',{class:'btn primary',type:'button',text:'בחירה מאנשי הקשר בטלפון',onclick:pick})):null,
+      el('div',{class:'field'},el('button',{class:canPick?'btn':'btn primary',type:'button',text:'העלאת קובץ אנשי קשר (vCard)',onclick:choose})),
+      el('div',{class:'help'},canPick?'':el('span',{text:'באייפון אי אפשר לבחור ישירות מאנשי הקשר. '}),
+        el('span',{text:'אפשר לייצא את אנשי הקשר לקובץ .vcf מ־Google Contacts (ייצוא, vCard) או מ־iCloud.com (בחירת הכל, ייצוא vCard), ולהעלות כאן.'})),
+      el('div',{class:'actions'},el('button',{class:'btn',type:'button',text:'ביטול',onclick:()=>m.close()})));
+  }
+  async function pick(){
+    try{
+      const r=await navigator.contacts.select(['name','tel'],{multiple:true});
+      review(cleanContacts(r.map(x=>({name:(x.name||[])[0],phones:x.tel||[]}))));
+    }catch(e){if(!(e&&e.name==='AbortError'))start('לא הצלחנו לקרוא את אנשי הקשר. אפשר לנסות את אפשרות הקובץ.');}
+  }
+  function choose(){
+    const i=document.createElement('input');
+    i.type='file';i.accept='.vcf,.vcard,text/vcard,text/x-vcard,text/plain';i.style.display='none';
+    i.addEventListener('change',()=>{
+      const f=i.files&&i.files[0];i.remove();if(!f)return;
+      if(f.size>8*1024*1024){start('הקובץ גדול מדי.');return;}
+      fill(box,el('p',{class:'lead',text:'קורא את הקובץ…'}));
+      const fr=new FileReader();
+      fr.onload=()=>{const c=cleanContacts(parseVcf(fr.result));if(!c.length)start('לא נמצאו אנשי קשר עם טלפון בקובץ.');else review(c);};
+      fr.onerror=()=>start('לא הצלחנו לקרוא את הקובץ.');
+      fr.readAsText(f,'utf-8');
+    });
+    document.body.append(i);i.click();
+  }
+  function review(contacts){
+    const gs=[...S.data.guests.values()].filter(g=>!waPhone(g.phone)).sort((a,b)=>String(a.name).localeCompare(String(b.name),'he'));
+    if(!gs.length){start('לכל האורחים כבר יש טלפון תקין.');return;}
+    const auto=matchContacts(gs,contacts);
+    const chosen=new Map();auto.forEach((c,id)=>chosen.set(id,c));
+    const btn=el('button',{class:'btn primary',type:'button'});
+    const list=el('div',{class:'list',style:'max-height:46vh;overflow:auto'});
+    const draw=()=>{
+      btn.disabled=!chosen.size;
+      btn.textContent=chosen.size?'עדכון '+pl(chosen.size,'טלפון אחד','טלפונים'):'לא נבחרו התאמות';
+      fill(list,gs.map(g=>{
+        const c=chosen.get(g.id);
+        return el('div',{class:'row',style:'display:block;padding:10px 4px'},
+          el('div',{style:'display:flex;justify-content:space-between;gap:8px;align-items:center'},
+            el('b',{text:g.name}),
+            el('span',{style:'display:flex;gap:6px'},
+              c?el('button',{class:'btn sm quiet bad',type:'button',text:'הסרה',onclick:()=>{chosen.delete(g.id);draw();}}):null,
+              el('button',{class:'btn sm',type:'button',text:c?'שינוי':'בחירה',onclick:()=>choosePerson(g)}))),
+          el('div',{class:'small '+(c?'':'muted'),text:c?c.name+' · '+bestPhone(c):'לא נמצאה התאמה'}));
+      }));
+    };
+    function choosePerson(g){
+      let pm;
+      const q=el('input',{type:'text',placeholder:'חיפוש לפי שם או מספר','aria-label':'חיפוש איש קשר',autocomplete:'off'});
+      const res=el('div',{class:'list',style:'max-height:50vh;overflow:auto;margin-top:8px'});
+      const show=()=>{
+        const t=q.value.trim().toLowerCase();
+        const l=contacts.filter(c=>!t||c.name.toLowerCase().includes(t)||c.phones.some(p=>p.includes(t))).slice(0,50);
+        fill(res,l.length?l.map(c=>el('button',{class:'row-main',type:'button',style:'width:100%;text-align:start;padding:10px 4px',onclick:()=>{chosen.set(g.id,c);pm.close();draw();}},
+          el('span',{class:'row-title',text:c.name}),el('span',{class:'row-meta'},el('span',{text:bestPhone(c)})))):el('div',{class:'empty muted',text:'אין תוצאות'}));
+      };
+      q.addEventListener('input',show);
+      pm=openModal({title:'איש קשר עבור '+g.name,content:el('div',{},q,res),focus:'input'});
+      show();
+    }
+    btn.addEventListener('click',async()=>{
+      btn.disabled=true;let n=0;
+      for(const [id,c] of chosen){
+        btn.textContent='מעדכן '+n+' מתוך '+chosen.size+'…';
+        if(await quickUpdate('guests',id,{phone:bestPhone(c)}))n++;
+      }
+      toast('עודכנו '+pl(n,'טלפון אחד','טלפונים'));
+      m.close();
+    });
+    fill(box,
+      el('p',{class:'lead',text:'נמצאו '+contacts.length+' אנשי קשר. התאמנו '+auto.size+' מתוך '+gs.length+' אורחים שאין להם טלפון. בדקו, ואפשר לשנות או להסיר.'}),
+      list,el('div',{class:'actions'},btn,el('button',{class:'btn',type:'button',text:'חזרה',onclick:()=>start()}),el('button',{class:'btn',type:'button',text:'ביטול',onclick:()=>m.close()})));
+    draw();
+  }
+  m=openModal({title:'טלפונים מאנשי קשר',content:box});
+  start();
+}
+
 function openInvites(){
   const all=[...S.data.guests.values()].sort((a,b)=>String(a.name).localeCompare(String(b.name),'he'));
   if(!all.length){toast('עוד אין אורחים');return;}
@@ -1752,7 +1898,8 @@ function openInvites(){
     el('div',{class:'page-actions',style:'margin-bottom:8px'},
       el('button',{class:'btn sm',type:'button',text:'ממתינים שלא הוזמנו',onclick:()=>setBy(g=>(g.rsvp||'pending')==='pending'&&!(byG.get(g.id)&&byG.get(g.id).sentAt))}),
       el('button',{class:'btn sm',type:'button',text:'כולם',onclick:()=>setBy(()=>true)}),
-      el('button',{class:'btn sm',type:'button',text:'ניקוי',onclick:()=>setBy(()=>false)})),
+      el('button',{class:'btn sm',type:'button',text:'ניקוי',onclick:()=>setBy(()=>false)}),
+      el('button',{class:'btn sm',type:'button',text:'מילוי טלפונים מאנשי קשר',onclick:()=>{m.close();openContactsImport();}})),
     cnt,
     el('div',{class:'list',style:'max-height:34vh;overflow:auto;margin:8px 0'},rows),
     el('div',{class:'field'},el('label',{for:'iv-msg',text:'נוסח ההודעה'}),msg,el('div',{class:'help',text:'{שם} מוחלף בשם האורח, {זוג} בשמות שלכם, ו־{קישור} בקישור האישי.'})),
@@ -1945,6 +2092,7 @@ function openImportGuests(){
       msg?el('div',{class:'form-error',role:'alert',text:msg}):null,
       el('div',{class:'actions'},
         el('button',{class:'btn primary',type:'button',text:'בחירת קובץ',onclick:choose}),
+        el('button',{class:'btn',type:'button',text:'טלפונים מאנשי קשר',onclick:()=>{m.close();openContactsImport();}}),
         el('button',{class:'btn',type:'button',text:'הורדת תבנית לדוגמה',onclick:downloadTemplate}),
         el('button',{class:'btn',type:'button',text:'ביטול',onclick:()=>m.close()})));
   }
