@@ -323,6 +323,7 @@ body.gated .main{padding-bottom:48px}
 .notebanner{box-shadow:0 0 0 2px var(--good);animation:nbpulse 2s ease-in-out 3}
 @keyframes nbpulse{50%{box-shadow:0 0 0 6px transparent}}
 @media (prefers-reduced-motion:reduce){.notebanner{animation:none}}
+.stage-all{width:100%;margin-top:10px;justify-content:space-between;gap:8px}
 </style>
 </head>
 <body>
@@ -1037,7 +1038,7 @@ function stageCard(d){
       el('div',{class:'stage-tag',text:st.title}),
       el('p',{class:'lead',style:'margin:8px 0',text:st.expect}),
       el('div',{class:'stage-tip'},el('b',{text:'טיפ להימנעות: '}),el('span',{text:st.tip})),
-      el('div',{class:'page-actions',style:'margin-top:10px'},el('button',{class:'btn quiet sm',type:'button',text:'כל השלבים',onclick:()=>openStages(st)}))));
+      el('button',{class:'btn stage-all',type:'button',onclick:()=>openStages(st)},el('span',{text:'לראות את כל השלבים עד החתונה'}),el('span',{text:'‹'}))));
 }
 
 /* ---------- "בינינו": private feelings notes between the two partners ---------- */
