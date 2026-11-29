@@ -119,12 +119,17 @@ p{margin:0}
 .seg button{border:0;background:none;padding:7px 14px;border-radius:9px;font-weight:500;color:var(--muted);min-height:36px}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
-.toolbar .grow{flex:1 1 100%;min-width:100%}
+.toolbar .grow{width:100%}
+.toolbar .tf{display:flex;flex-direction:column;gap:4px;flex:1 1 0;min-width:0}
+.toolbar .tf.tf-q{flex:1 1 100%}
+.toolbar .tl{font-size:12px;color:var(--muted);padding-inline:4px}
+.toolbar .tf select{width:100%;font-size:14px;padding-inline-start:28px;padding-inline-end:6px;background-position:left 8px center}
 input[type=text],input[type=number],input[type=date],input[type=tel],select,textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);font-size:16px}
 input[type=tel]{direction:ltr;text-align:right}
 select{appearance:none;-webkit-appearance:none;padding-inline-end:12px;padding-inline-start:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23788' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:left 12px center}
 textarea{resize:vertical}
-.toolbar select{flex:1 1 0;min-width:140px;width:auto;box-sizing:border-box;text-overflow:ellipsis}
+.toolbar select{width:auto;box-sizing:border-box;text-overflow:ellipsis;font-size:15px;padding-inline-start:26px;padding-inline-end:10px;background-position:left 9px center}
+.toolbar>select{flex:1 1 calc(50% - 5px);min-width:140px}
 .check{appearance:none;-webkit-appearance:none;width:26px;height:26px;margin:0;border:2px solid var(--muted);border-radius:8px;display:grid;place-content:center;flex:none;cursor:pointer;background:transparent}
 .check:checked{background:var(--accent);border-color:var(--accent)}
 .check:checked::after{content:"";width:6px;height:12px;border:solid var(--accent-ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
@@ -582,7 +587,7 @@ const S={
   view:'home',mounted:null,db:null,
   data:{tasks:new Map(),budget:new Map(),guests:new Map(),vendors:new Map(),tables:new Map(),meta:null,photos:new Map()},
   live:{},slow:false,inflight:0,firstRun:false,editing:null,
-  ui:{tasks:{filter:'open',cat:'all'},guests:{q:'',rsvp:'all',side:'all'}}
+  ui:{tasks:{filter:'open',cat:'all'},guests:{q:'',rsvp:'all',side:'all',group:'all'}}
 };
 
 /* ---------- toasts & modals ---------- */
@@ -1176,17 +1181,19 @@ function budgetRow(i){
 }
 
 /* guests */
+const tf=(label,node,cls)=>el('label',{class:'tf'+(cls?' '+cls:'')},el('span',{class:'tl',text:label}),node);
 views.guests={
   refs:null,
   mount(root){
     const R={};const ui=S.ui.guests;
     R.sum=el('div',{class:'gsum'});
-    R.q=el('input',{type:'text',id:'guest-q',class:'grow',placeholder:'חיפוש לפי שם, טלפון או הערה',autocomplete:'off','aria-label':'חיפוש אורחים',oninput:e=>{ui.q=e.target.value;views.guests.update();}});
+    R.q=el('input',{type:'text',id:'guest-q',class:'grow',placeholder:'שם, טלפון או הערה',autocomplete:'off','aria-label':'חיפוש אורחים',oninput:e=>{ui.q=e.target.value;views.guests.update();}});
     R.q.value=ui.q;
-    R.rsvp=el('select',{'aria-label':'סינון לפי אישור הגעה',onchange:e=>{ui.rsvp=e.target.value;views.guests.update();}},el('option',{value:'all',text:'כל הסטטוסים'}),RSVP.map(o=>el('option',{value:o.v,text:o.l})));
+    R.rsvp=el('select',{'aria-label':'סינון לפי אישור הגעה',onchange:e=>{ui.rsvp=e.target.value;views.guests.update();}},el('option',{value:'all',text:'הכל'}),RSVP.map(o=>el('option',{value:o.v,text:o.l})));
     R.side=el('select',{'aria-label':'סינון לפי צד',onchange:e=>{ui.side=e.target.value;views.guests.update();}});
+    R.group=el('select',{'aria-label':'סינון לפי קבוצה',onchange:e=>{ui.group=e.target.value;views.guests.update();}});
     R.list=el('div',{class:'card list'});
-    root.append(pageHead('אורחים',[el('button',{class:'btn',type:'button',text:'ייבוא מאקסל',onclick:openImportGuests}),el('button',{class:'btn',type:'button',text:'הוספת כמה אורחים',onclick:openBulkGuests}),addBtn('אורח חדש',()=>openEditor('guests',null))]),R.sum,el('div',{class:'toolbar',style:'margin-top:14px'},R.q,R.rsvp,R.side),R.list);
+    root.append(pageHead('אורחים',[el('button',{class:'btn',type:'button',text:'ייבוא מאקסל',onclick:openImportGuests}),el('button',{class:'btn',type:'button',text:'הוספת כמה אורחים',onclick:openBulkGuests}),addBtn('אורח חדש',()=>openEditor('guests',null))]),R.sum,el('div',{class:'toolbar',style:'margin-top:14px'},tf('חיפוש',R.q,'tf-q'),tf('קבוצה',R.group),tf('סטטוס',R.rsvp),tf('צד',R.side)),R.list);
     this.refs=R;
   },
   update(){
@@ -1194,10 +1201,14 @@ views.guests={
     const g=guestStats();
     const box=(n,l)=>el('div',{class:'box'},el('b',{class:'num',text:String(n)}),el('span',{text:l}));
     fill(R.sum,box(g.c.yes,'מגיעים'),box(g.c.maybe,'אולי'),box(g.c.pending,'ממתינים'),box(g.c.no,'לא מגיעים'));
-    fill(R.side,el('option',{value:'all',text:'כל הצדדים'}),SIDES().map(o=>el('option',{value:o.v,text:o.l})));
-    R.rsvp.value=ui.rsvp;R.side.value=ui.side;
+    fill(R.side,el('option',{value:'all',text:'הכל'}),SIDES().map(o=>el('option',{value:o.v,text:o.l})));
+    const grps=GROUPS.map(o=>o.v);
+    g.gs.forEach(x=>{if(x.group&&!grps.includes(x.group))grps.push(x.group);});
+    fill(R.group,el('option',{value:'all',text:'הכל'}),grps.map(v=>el('option',{value:v,text:v})));
+    if(ui.group!=='all'&&!grps.includes(ui.group))ui.group='all';
+    R.rsvp.value=ui.rsvp;R.side.value=ui.side;R.group.value=ui.group;
     const q=ui.q.trim().toLowerCase();
-    const list=g.gs.filter(x=>(ui.rsvp==='all'||(x.rsvp||'pending')===ui.rsvp)&&(ui.side==='all'||x.side===ui.side)&&(!q||[x.name,x.phone,x.note].join(' ').toLowerCase().includes(q))).sort((a,b)=>he(a.name,b.name));
+    const list=g.gs.filter(x=>(ui.rsvp==='all'||(x.rsvp||'pending')===ui.rsvp)&&(ui.side==='all'||x.side===ui.side)&&(ui.group==='all'||(x.group||'אחר')===ui.group)&&(!q||[x.name,x.phone,x.note].join(' ').toLowerCase().includes(q))).sort((a,b)=>he(a.name,b.name));
     if(!g.gs.length){
       fill(R.list,S.live.guests?emptyState('עוד אין אורחים','אפשר להדביק רשימת שמות בבת אחת, או להוסיף אורח אחד אחד.',[addBtn('הוספת כמה אורחים',openBulkGuests),addBtn('אורח חדש',()=>openEditor('guests',null),false)]):el('div',{class:'skeleton',text:'טוען…'}));
       return;
