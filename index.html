@@ -267,7 +267,7 @@ body.gated .main{padding-bottom:48px}
   body.printing #print{display:block!important;font-family:'Heebo',system-ui,Arial,sans-serif;font-size:10.5pt;line-height:1.35;color:#16262A;direction:rtl}
   #print svg{width:17pt;height:17pt;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
   #print .phero{display:flex;align-items:center;gap:14pt;padding:14pt 16pt;margin:0 0 14pt;background:#DCEBE8;border-radius:14pt;border-top:3pt solid #1B5B54}
-  #print .phero img{width:62pt;height:62pt;border-radius:50%;object-fit:cover;border:2.5pt solid #fff;box-shadow:0 0 0 1pt #1B5B54;flex:none}
+  #print .phero img{width:62pt;height:62pt;border-radius:50%;object-fit:cover;border:2.5pt solid #fff;outline:1pt solid #1B5B54;flex:none}
   #print .phero h1{font-family:'Frank Ruhl Libre',Georgia,serif;font-weight:700;font-size:27pt;line-height:1.1;margin:0;color:#1B5B54}
   #print .pmeta{margin:4pt 0 0;color:#3d5256;font-size:10pt}
   #print .pchip{display:inline-block;margin-top:6pt;padding:2pt 9pt;border-radius:99pt;background:#1B5B54;color:#fff;font-weight:700;font-size:9.5pt}
@@ -1808,12 +1808,24 @@ function pSecSeating(){
 }
 const P_SEC={tasks:pSecTasks,budget:pSecBudget,guests:pSecGuests,vendors:pSecVendors,seating:pSecSeating};
 let prevTitle=null;
+async function printThumb(p){
+  try{
+    const im=new Image();im.src=photoUrl(p);await im.decode();
+    const w=im.naturalWidth||im.width,h=im.naturalHeight||im.height,sq=Math.min(w,h),N=220;
+    if(!sq)return null;
+    const c=document.createElement('canvas');c.width=N;c.height=N;
+    c.getContext('2d').drawImage(im,(w-sq)/2,(h-sq)/2,sq,sq,0,0,N,N);
+    const u=c.toDataURL('image/jpeg',0.82);
+    return /^data:image\/jpeg;base64,/.test(u)?u:null;
+  }catch(e){return null;}
+}
 async function doPrint(ids,label){
   const m=S.data.meta||{};
   const nm=[nameA(),nameB()].filter(Boolean).join(' ו')||'החתונה';
   const box=document.getElementById('print');
   const mp=S.data.photos&&S.data.photos.get('photo-main');
-  const img=mp&&safeImg(mp)?el('img',{src:photoUrl(mp),alt:''}):null;
+  const tu=mp&&safeImg(mp)?await printThumb(mp):null;
+  const img=tu?el('img',{src:tu,alt:''}):null;
   const dd=validDate(m.date)?daysUntil(m.date):null;
   const meta=[validDate(m.date)?fmtDate(m.date,true)+(m.tentative?' (תאריך משוער)':''):'',m.venue||''].filter(Boolean).join(' · ');
   fill(box,
