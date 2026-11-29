@@ -1134,11 +1134,82 @@ async function offerRecalc(date){
 }
 
 /* budget */
+
+/* ---------- typical budget estimates (Israel 2026 market ranges; planned = a mid value) ---------- */
+const BUDGET_EST=[
+ {n:'צלם סטילס ווידאו',c:'צילום ווידאו',v:12000,lo:8000,hi:14000},
+ {n:'DJ',c:'מוזיקה',v:8000,lo:5000,hi:12000},
+ {n:'שמלת כלה',c:'לבוש ויופי',v:8000,lo:4000,hi:15000},
+ {n:'חליפת חתן',c:'לבוש ויופי',v:3500,lo:2000,hi:6000},
+ {n:'איפור ושיער',c:'לבוש ויופי',v:3500,lo:1500,hi:5000},
+ {n:'פרחים ועיצוב',c:'עיצוב ופרחים',v:10000,lo:5000,hi:15000},
+ {n:'חופה',c:'עיצוב ופרחים',v:3000,lo:1500,hi:6000},
+ {n:'הזמנות',c:'הזמנות',v:2000,lo:1000,hi:3500},
+ {n:'טבעות',c:'טבעות',v:6000,lo:3000,hi:12000,rough:true},
+ {n:'הסעות ולוגיסטיקה',c:'הסעות',v:5000,lo:3000,hi:8000},
+ {n:'אטרקציות (מגנטים וכו׳)',c:'אחר',v:4000,lo:2000,hi:7000},
+ {n:'רב וסידור קידושין',c:'אחר',v:2000,lo:1000,hi:3000},
+ {n:'ירח דבש',c:'ירח דבש',v:20000,lo:10000,hi:40000}
+];
+const PLATE_REG={tlv:{l:'תל אביב והמרכז',v:775,lo:750,hi:800,tip:'לפי הצעות מחיר בפועל בתל אביב: כ־750–800 ₪ למנה. מחירונים שפורסמו באינטרנט נמוכים יותר (כ־420–550 ומעלה), וכנראה לא כוללים את כל התוספות או מע״מ.'},other:{l:'שאר הארץ',v:300,lo:250,hi:350,tip:'מחוץ למרכז, אולם סטנדרטי הוא בדרך כלל 250–350 ₪ למנה.'}};
+function budgetEstimates(guests,plate,buffer,reg){
+  const PR=PLATE_REG[reg]||PLATE_REG.tlv;
+  const rows=[{n:'אולם וקייטרינג',c:'אולם וקייטרינג',v:Math.round(guests*plate),note:guests+' אורחים × '+money(plate)+' למנה. בדקו אם המחיר כולל מע״מ. טווח מנה ('+PR.l+'): '+PR.lo+'–'+PR.hi+' ₪'}];
+  BUDGET_EST.forEach(x=>rows.push({n:x.n,c:x.c,v:x.v,note:(x.rough?'הערכה גסה. ':'')+'טווח נפוץ בשוק: '+nf.format(x.lo)+'–'+nf.format(x.hi)+' ₪'}));
+  if(buffer){const sub=rows.reduce((t,r)=>t+r.v,0);rows.push({n:'רזרבה להוצאות בלתי צפויות',c:'אחר',v:Math.round(sub*0.1/500)*500,note:'כ־10% מהסכום. מומלץ להחזיק רזרבה'});}
+  return rows;
+}
+function openBudgetEstimates(){
+  const g=guestStats();
+  const defGuests=Math.max(0,g.total-g.c.no)||150;
+  const nG=el('input',{id:'be-g',type:'number',min:'1',max:'1500',inputmode:'numeric',value:String(defGuests)});
+  const nP=el('input',{id:'be-p',type:'number',min:'50',max:'2000',inputmode:'numeric',value:String(PLATE_REG.tlv.v)});
+  const regSel=el('select',{id:'be-r'},Object.keys(PLATE_REG).map(k=>el('option',{value:k,text:PLATE_REG[k].l})));
+  const tip=el('div',{class:'help',text:PLATE_REG.tlv.tip});
+  const buf=el('input',{id:'be-b',type:'checkbox',class:'check',checked:true});
+  const list=el('div',{style:'margin:10px 0'});
+  const totalEl=el('div',{class:'small muted',style:'margin:6px 0'});
+  const have=new Set([...S.data.budget.values()].map(b=>String(b.name||'').trim()));
+  const btn=el('button',{class:'btn primary',type:'button'});
+  let m;
+  const cur=()=>budgetEstimates(Math.max(1,Math.min(1500,Math.round(+nG.value||0))),Math.max(50,Math.min(2000,Math.round(+nP.value||0))),buf.checked,regSel.value).filter(r=>!have.has(r.n));
+  const upd=()=>{
+    const rows=cur();const tot=rows.reduce((t,r)=>t+r.v,0);
+    fill(list,rows.map(r=>el('div',{style:'display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line);font-size:14px'},el('span',{text:r.n}),el('b',{class:'num',text:money(r.v)}))));
+    const bt=+(S.data.meta&&S.data.meta.budget)||0;
+    totalEl.textContent=rows.length?'סה״כ משוער: '+money(tot)+(bt?' · התקציב הכולל שהגדרתם: '+money(bt):''):'כל הסעיפים כבר קיימים בתקציב.';
+    btn.disabled=!rows.length;btn.textContent=rows.length?'הוספת '+pl(rows.length,'סעיף אחד','סעיפים'):'אין מה להוסיף';
+  };
+  regSel.addEventListener('change',()=>{nP.value=String(PLATE_REG[regSel.value].v);tip.textContent=PLATE_REG[regSel.value].tip;upd();});
+  [nG,nP,buf].forEach(i=>{i.addEventListener('input',upd);i.addEventListener('change',upd);});
+  btn.addEventListener('click',async()=>{
+    const rows=cur();if(!rows.length)return;
+    btn.disabled=true;let n=0,failed=false;
+    for(let i=0;i<rows.length&&!failed;i+=5){
+      const rs=await Promise.all(rows.slice(i,i+5).map(r=>createDoc('budget',{name:r.n,cat:r.c,planned:r.v,actual:0,paid:0,note:r.note})));
+      rs.forEach(r=>{if(r.status==='ok')n++;else{failed=true;toast(errText(r.code));}});
+      btn.textContent='מוסיף '+n+' מתוך '+rows.length+'…';
+    }
+    if(n)toast('נוספו '+pl(n,'סעיף אחד','סעיפים')+'. אפשר לערוך כל סכום');
+    if(!failed)m.close();else{btn.disabled=false;upd();}
+  });
+  const body=el('div',{},
+    el('p',{class:'lead',text:'סעיפים נפוצים עם הערכה לפי טווחי מחירים שפורסמו בשוק הישראלי ב־2026 (ממוצע הטווח). אלה הערכות כלליות ולא הצעות מחיר. עדכנו אותן כשתקבלו הצעות אמיתיות.'}),
+    el('div',{class:'field'},el('label',{for:'be-g',text:'כמה אורחים (בערך)'}),nG),
+    el('div',{class:'field'},el('label',{for:'be-r',text:'אזור האולם'}),regSel),
+    el('div',{class:'field'},el('label',{for:'be-p',text:'מחיר מנה באולם (₪)'}),nP,tip),
+    el('div',{class:'field inline'},buf,el('label',{for:'be-b',text:'להוסיף רזרבה של 10%'})),
+    list,totalEl,
+    el('div',{class:'actions'},btn,el('button',{class:'btn',type:'button',text:'ביטול',onclick:()=>m.close()})));
+  m=openModal({title:'הערכות תקציב מקובלות',content:body,focus:'#be-g'});
+  upd();
+}
+
 views.budget={
   refs:null,
   mount(root){
     const R={sum:el('div'),cats:el('div'),list:el('div',{class:'stack'})};
-    root.append(pageHead('תקציב',[el('button',{class:'btn',type:'button',text:'הגדרת תקציב כולל',onclick:openMetaEditor}),addBtn('סעיף חדש',()=>openEditor('budget',null))]),el('div',{class:'stack'},R.sum,R.cats,R.list));
+    root.append(pageHead('תקציב',[el('button',{class:'btn',type:'button',text:'הערכות מקובלות',onclick:openBudgetEstimates}),el('button',{class:'btn',type:'button',text:'הגדרת תקציב כולל',onclick:openMetaEditor}),addBtn('סעיף חדש',()=>openEditor('budget',null))]),el('div',{class:'stack'},R.sum,R.cats,R.list));
     this.refs=R;
   },
   update(){
@@ -1156,7 +1227,7 @@ views.budget={
         stat('נותר לתשלום (סגור)',money(b.due)))));
     if(!b.items.length){
       fill(R.cats);
-      fill(R.list,S.live.budget?emptyState('עוד אין סעיפי תקציב','הוסיפו סעיפים כמו אולם, צלם ושמלה. כל סעיף מקבל סכום מתוכנן, סכום סגור ומה ששולם.',[addBtn('הוספת סעיף',()=>openEditor('budget',null))]):el('div',{class:'skeleton',text:'טוען…'}));
+      fill(R.list,S.live.budget?emptyState('עוד אין סעיפי תקציב','אפשר לטעון סעיפים נפוצים עם הערכות מחיר מקובלות, או להוסיף סעיפים כמו אולם, צלם ושמלה. כל סעיף מקבל סכום מתוכנן, סכום סגור ומה ששולם.',[addBtn('הערכות תקציב מקובלות',openBudgetEstimates),addBtn('הוספת סעיף',()=>openEditor('budget',null),false)]):el('div',{class:'skeleton',text:'טוען…'}));
       return;
     }
     const by=new Map();
