@@ -320,6 +320,9 @@ body.gated .main{padding-bottom:48px}
 .chipbtn{padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--surface-2);font-size:14px;cursor:pointer}
 .chipbtn[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
+.notebanner{box-shadow:0 0 0 2px var(--good);animation:nbpulse 2s ease-in-out 3}
+@keyframes nbpulse{50%{box-shadow:0 0 0 6px transparent}}
+@media (prefers-reduced-motion:reduce){.notebanner{animation:none}}
 </style>
 </head>
 <body>
@@ -1270,6 +1273,14 @@ views.notes={
     fill(R.body,kids);
   }
 };
+function notesBanner(){
+  const seen=getSeen(),hid=getHidden();
+  const fresh=[...S.notes.inn.values()].filter(n=>!seen.has(n.id)&&!hid.has(n.id)).sort((a,b)=>(b.at||0)-(a.at||0));
+  if(!fresh.length)return null;
+  const who=fresh[0].authorName||'בן או בת הזוג';
+  return el('button',{class:'alert good notebanner',type:'button',onclick:()=>go('notes')},
+    el('b',{text:fresh.length>1?'יש '+fresh.length+' הודעות חדשות ב"בינינו"':'יש הודעה חדשה מ'+who+' ב"בינינו"'}),el('span',{text:'‹'}));
+}
 function notesHomeCard(){
   const n=unseenCount();
   return el('section',{},el('h2',{class:'sec',text:'בינינו'}),
@@ -1322,7 +1333,7 @@ views.home={
     const alertBox=el('div',{class:'alerts'},alerts.length?alerts.map(a=>el('button',{class:'alert '+a.tone,type:'button',onclick:a.fn},el('b',{text:a.text}),el('span',{text:'‹'}))):el('div',{class:'alert good'},el('b',{text:'הכול בשליטה. אין כרגע משהו שדורש תשומת לב.'})));
     const next=ts.open.slice().sort(byDue).slice(0,5);
     const nextBox=next.length?el('div',{class:'card list'},next.map(taskRow)):el('div',{class:'card muted',text:ts.total?'כל המשימות הושלמו.':'עוד אין משימות. אפשר להוסיף בלשונית משימות.'});
-    fill(root,el('div',{class:'stack'},hero,photoSection(),tiles,el('section',{},el('h2',{class:'sec',text:'דורש תשומת לב'}),alertBox),stageCard(d),notesHomeCard(),el('section',{},el('h2',{class:'sec',text:'המשימות הקרובות'}),nextBox)));
+    fill(root,el('div',{class:'stack'},notesBanner(),hero,photoSection(),tiles,el('section',{},el('h2',{class:'sec',text:'דורש תשומת לב'}),alertBox),stageCard(d),notesHomeCard(),el('section',{},el('h2',{class:'sec',text:'המשימות הקרובות'}),nextBox)));
   }
 };
 
