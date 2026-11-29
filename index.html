@@ -257,17 +257,47 @@ body.gated .main{padding-bottom:48px}
 .gthumb .plus{font-size:32px;line-height:1}
 .gbtn{min-height:44px;display:flex;justify-content:center}
 .gate-title{font-family:var(--font-display);font-size:36px;color:var(--accent)}
+
+#print{display:none}
+@media print{
+  @page{size:A4;margin:14mm 12mm}
+  body.printing{background:#fff!important;color:#000!important}
+  body.printing .app,body.printing #toasts,body.printing .overlay{display:none!important}
+  body.printing #print{display:block!important;font-family:var(--font-body);font-size:11pt;color:#000;direction:rtl}
+  #print h1{font-family:var(--font-display);font-size:22pt;margin:0 0 2pt}
+  #print .pmeta{color:#444;font-size:10pt;margin:0 0 10pt}
+  #print h2{font-family:var(--font-display);font-size:16pt;margin:0 0 6pt;padding-bottom:3pt;border-bottom:1.5pt solid #1B5B54;color:#1B5B54;break-after:avoid}
+  #print h3{font-size:12pt;margin:0 0 4pt;break-after:avoid}
+  #print .psec{margin:0 0 18pt}
+  #print .psec+.psec{break-before:page}
+  #print .psum{margin:0 0 8pt;font-size:10.5pt;color:#222}
+  #print table{width:100%;border-collapse:collapse;font-size:10pt}
+  #print th,#print td{border:.6pt solid #999;padding:3pt 5pt;text-align:right;vertical-align:top}
+  #print th{background:#E7EFED;font-weight:700}
+  #print thead{display:table-header-group}
+  #print tr{break-inside:avoid}
+  #print td.n,#print th.n{text-align:left;white-space:nowrap}
+  #print tfoot td{font-weight:700;background:#F2F2F2}
+  #print .chk{width:14pt;text-align:center}
+  #print tr.d td{color:#666}
+  #print .tbls{display:grid;grid-template-columns:1fr 1fr;gap:8pt}
+  #print .tb{border:.6pt solid #999;padding:5pt 7pt;break-inside:avoid}
+  #print .tb ul{margin:0;padding:0 14pt 0 0;font-size:10pt}
+  #print .tb.warn{border-color:#B03A2E}
+  #print .empty{color:#666;font-style:italic}
+}
 </style>
 </head>
 <body>
 <div class="app">
   <nav class="nav" id="nav" aria-label="ניווט ראשי"></nav>
   <div class="main">
-    <header class="top"><div class="brand" id="brand">ניהול החתונה</div><div class="top-end"><div id="sync" class="sync" role="status"><i></i><span>מתחבר…</span></div><button id="signout" class="btn quiet sm" type="button" hidden>יציאה</button></div></header>
+    <header class="top"><div class="brand" id="brand">ניהול החתונה</div><div class="top-end"><div id="sync" class="sync" role="status"><i></i><span>מתחבר…</span></div><button id="export" class="btn quiet sm" type="button" hidden>ייצוא PDF</button><button id="signout" class="btn quiet sm" type="button" hidden>יציאה</button></div></header>
     <main id="view" aria-live="polite"></main>
   </div>
 </div>
 <div id="toasts" role="status"></div>
+<div id="print" aria-hidden="true"></div>
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
@@ -1415,6 +1445,93 @@ function openMetaEditor(){
   if(m)openEditor('meta',Object.assign({id:'wedding'},m));
   else openSetup();
 }
+
+/* ---------- export to PDF (print view) ---------- */
+const EXPORTS=[
+ {id:'tasks',label:'משימות'},{id:'budget',label:'תקציב'},{id:'guests',label:'אורחים'},{id:'vendors',label:'ספקים'},{id:'seating',label:'הושבה'}];
+const pTh=(t,n)=>el('th',{class:n?'n':'',text:t});
+const pTd=(t,n)=>el('td',{class:n?'n':'',text:t==null?'':String(t)});
+function pTable(heads,rows,foot){
+  return el('table',{},el('thead',{},el('tr',{},heads.map(h=>pTh(h[0],h[1])))),
+    el('tbody',{},rows),foot?el('tfoot',{},foot):null);
+}
+const optL=(list,v)=>{const o=(typeof list==='function'?list():list).find(x=>x.v===v);return o?o.l:'';};
+function pSecTasks(){
+  const st=taskStats();
+  const rows=st.all.slice().sort((a,b)=>(a.done-b.done)||((validDate(a.due)?a.due:'9999')<(validDate(b.due)?b.due:'9999')?-1:(validDate(a.due)?a.due:'9999')>(validDate(b.due)?b.due:'9999')?1:0)||he(a.title,b.title));
+  return el('section',{class:'psec'},el('h2',{text:'משימות'}),
+    el('div',{class:'psum',text:'הושלמו '+st.done+' מתוך '+st.total+(st.overdue.length?' · באיחור: '+st.overdue.length:'')}),
+    rows.length?pTable([['',0],['משימה'],['קטגוריה'],['עד מתי'],['הערות']],rows.map(t=>el('tr',{class:t.done?'d':''},
+      el('td',{class:'chk',text:t.done?'✔':'☐'}),pTd(t.title),pTd(t.cat),
+      pTd(validDate(t.due)?fmtDate(t.due,true):(relLabel(t)||'')),pTd(t.note)))):el('p',{class:'empty',text:'אין משימות'}));
+}
+function pSecBudget(){
+  const b=budgetStats();
+  const rows=b.items.slice().sort((x,y)=>he(x.cat,y.cat)||he(x.name,y.name));
+  const left=(x)=>(+x.actual||0)>0?Math.max(0,(+x.actual||0)-(+x.paid||0)):'';
+  const sumTxt=[b.total?'תקציב כולל: '+money(b.total):null,'הערכה נוכחית: '+money(b.est),'שולם: '+money(b.paid),b.total?(b.left>=0?'נשאר: '+money(b.left):'חריגה: '+money(-b.left)):null].filter(Boolean).join(' · ');
+  return el('section',{class:'psec'},el('h2',{text:'תקציב'}),el('div',{class:'psum',text:sumTxt}),
+    rows.length?pTable([['סעיף'],['קטגוריה'],['מתוכנן',1],['סכום סגור',1],['שולם',1],['נשאר לתשלום',1],['הערות']],
+      rows.map(x=>el('tr',{},pTd(x.name),pTd(x.cat),pTd(x.planned?money(x.planned):'',1),pTd(x.actual?money(x.actual):'',1),pTd(x.paid?money(x.paid):'',1),pTd(left(x)!==''?money(left(x)):'',1),pTd(x.note))),
+      el('tr',{},pTd('סך הכול'),pTd(''),pTd(money(b.planned),1),pTd(money(b.items.reduce((s,x)=>s+(+x.actual||0),0)),1),pTd(money(b.paid),1),pTd(money(b.due),1),pTd(''))):el('p',{class:'empty',text:'אין סעיפי תקציב'}));
+}
+function pSecGuests(){
+  const g=guestStats();
+  const rows=g.gs.slice().sort((a,b)=>he(a.name,b.name));
+  const sumTxt='סה״כ '+g.total+' אנשים · מגיעים '+g.c.yes+' · אולי '+g.c.maybe+' · ממתינים '+g.c.pending+' · לא מגיעים '+g.c.no;
+  const tName=id=>{const t=S.data.tables.get(id);return t?t.name:'';};
+  return el('section',{class:'psec'},el('h2',{text:'אורחים'}),el('div',{class:'psum',text:sumTxt}),
+    rows.length?pTable([['שם'],['כמות',1],['אישור הגעה'],['מוזמן של'],['קבוצה'],['אוכל'],['שולחן'],['טלפון',1],['הערות']],
+      rows.map(x=>el('tr',{},pTd(x.name),pTd(ppl(x),1),pTd(RSVP_L[x.rsvp]||''),pTd(sideLabel(x.side)),pTd(x.group),pTd(x.diet&&x.diet!=='none'?optL(DIET,x.diet):''),pTd(tName(x.tableId)),pTd(x.phone,1),pTd(x.note)))):el('p',{class:'empty',text:'אין אורחים'}));
+}
+function pSecVendors(){
+  const vs=[...S.data.vendors.values()].sort((a,b)=>he(a.type,b.type)||he(a.name,b.name));
+  const tot=vs.reduce((s,v)=>s+(+v.price||0),0);
+  return el('section',{class:'psec'},el('h2',{text:'ספקים'}),
+    vs.length?pTable([['ספק'],['סוג'],['סטטוס'],['מחיר',1],['טלפון',1],['אתר'],['הערות']],
+      vs.map(v=>el('tr',{},pTd(v.name),pTd(v.type),pTd(optL(VSTAT,v.status)),pTd(v.price?money(v.price):'',1),pTd(v.phone,1),pTd(v.link),pTd(v.note))),
+      el('tr',{},pTd('סך הכול'),pTd(''),pTd(''),pTd(money(tot),1),pTd(''),pTd(''),pTd(''))):el('p',{class:'empty',text:'אין ספקים'}));
+}
+function pSecSeating(){
+  const d=seatData();
+  const blocks=d.tables.map(t=>{
+    const used=d.used(t),cap=+t.capacity||0;
+    return el('div',{class:'tb'+(used>cap?' warn':'')},el('h3',{text:t.name+' · '+used+' מתוך '+cap}),
+      d.by.get(t.id).length?el('ul',{},d.by.get(t.id).map(g=>el('li',{text:g.name+(ppl(g)>1?' ('+ppl(g)+')':'')}))):el('div',{class:'empty',text:'ריק'}),
+      t.note?el('div',{class:'psum',text:t.note}):null);
+  });
+  if(d.un.length)blocks.push(el('div',{class:'tb'},el('h3',{text:'ללא שולחן · '+d.sum(d.un)+' אנשים'}),el('ul',{},d.un.map(g=>el('li',{text:g.name+(ppl(g)>1?' ('+ppl(g)+')':'')})))));
+  return el('section',{class:'psec'},el('h2',{text:'הושבה'}),
+    el('div',{class:'psum',text:d.total?'הושבו '+d.seated+' מתוך '+d.total+' אורחים שלא ביטלו הגעה':''}),
+    blocks.length?el('div',{class:'tbls'},blocks):el('p',{class:'empty',text:'אין שולחנות'}));
+}
+const P_SEC={tasks:pSecTasks,budget:pSecBudget,guests:pSecGuests,vendors:pSecVendors,seating:pSecSeating};
+let prevTitle=null;
+function doPrint(ids,label){
+  const m=S.data.meta||{};
+  const nm=[nameA(),nameB()].filter(Boolean).join(' ו')||'החתונה';
+  const box=document.getElementById('print');
+  fill(box,el('h1',{text:nm}),
+    el('div',{class:'pmeta',text:[validDate(m.date)?fmtDate(m.date,true)+(m.tentative?' (תאריך משוער)':''):'',m.venue||'','הופק ב־'+new Date().toLocaleDateString('he-IL')].filter(Boolean).join(' · ')}),
+    ids.map(id=>P_SEC[id]()));
+  if(prevTitle==null)prevTitle=document.title;
+  document.title=nm+' - '+label;
+  document.body.classList.add('printing');
+  const end=()=>{document.body.classList.remove('printing');if(prevTitle!=null){document.title=prevTitle;prevTitle=null;}window.removeEventListener('afterprint',end);};
+  window.addEventListener('afterprint',end);
+  setTimeout(()=>{try{window.print();}catch(e){end();toast('לא הצלחנו לפתוח את חלון ההדפסה');}},50);
+}
+function openExport(){
+  let m;
+  const go=(ids,label)=>{m.close();doPrint(ids,label);};
+  const items=[{id:'all',label:'הכל (מסמך אחד)'}].concat(EXPORTS);
+  const body=el('div',{},
+    el('p',{class:'lead',text:'בחרו מה לייצא. ייפתח חלון הדפסה, ושם בוחרים "שמירה כ־PDF".'}),
+    el('div',{class:'actions',style:'flex-direction:column;align-items:stretch'},
+      items.map((it,i)=>el('button',{class:'btn'+(i===0?' primary':''),type:'button',text:it.label,onclick:()=>go(it.id==='all'?EXPORTS.map(x=>x.id):[it.id],it.id==='all'?'הכל':it.label)}))));
+  m=openModal({title:'ייצוא ל־PDF',content:body});
+}
+
 function openSetup(){
   const sc=SCHEMA.meta;
   const inputs={};
@@ -1490,6 +1607,7 @@ function renderChrome(){
   sy.className=cls;sy.querySelector('span').textContent=txt;
   sy.hidden=!!S.gate&&!S.user;
   const so=document.getElementById('signout');
+  document.getElementById('export').hidden=!S.user||!!S.gate;
   so.hidden=!S.user;so.title=S.user&&S.user.email?S.user.email:'';
   void m;
 }
@@ -1608,6 +1726,7 @@ function boot(){
   S.gate={type:'loading'};render();
   if(!FB.ok){S.gate={type:'error',text:'לא הצלחנו לטעון את Firebase. בדקו חיבור לאינטרנט ורענו.'};render();return;}
   document.getElementById('signout').addEventListener('click',()=>FB.signOut());
+  document.getElementById('export').addEventListener('click',openExport);
   loadGsi();
   FB.onUser(user=>{
     stopListening();resetData();
